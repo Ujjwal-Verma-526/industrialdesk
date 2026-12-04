@@ -55,39 +55,94 @@ const KIND_CARD: Record<SegmentKind, string> = {
 }
 const KIND_ICON = { study: BookOpen, practice: Timer, final: Flag, meal: Utensils, sleep: Moon }
 
+interface Built {
+  start: string
+  sleepFrom: string
+  sleepTo: string
+  units: string[]
+  completedTopics: string[]
+}
+
+const BUILT_KEY = 'industrial-desk:planner-built'
+const CHECKS_KEY = 'industrial-desk:planner-checks'
+
+function loadJson<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key)
+    return raw ? (JSON.parse(raw) as T) : fallback
+  } catch {
+    return fallback
+  }
+}
+
+function saveJson(key: string, value: unknown) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value))
+  } catch (err) {
+    console.error('Could not save the planner to localStorage', err)
+  }
+}
+
 export function Planner() {
   const [form, setForm] = useState<Saved>(defaults)
-  const [generated, setGenerated] = useState(false)
+  // the timetable is built from a saved snapshot, so reloading shows it again and later edits to the form do not reshuffle it
+  const [built, setBuilt] = useState<Built | null>(() => loadJson<Built | null>(BUILT_KEY, null))
+  const [checks, setChecks] = useState<string[]>(() => loadJson<string[]>(CHECKS_KEY, []))
   const topicState = useStore((s) => s.topics)
   const completedTopics = useMemo(() => TOPICS.filter((t) => topicState[t.id]?.status === 'completed').map((t) => t.id), [topicState])
+  const generated = built !== null
+
+  const build = () => {
+    const snapshot: Built = { start: form.start, sleepFrom: form.sleepFrom, sleepTo: form.sleepTo, units: form.units, completedTopics }
+    setBuilt(snapshot)
+    saveJson(BUILT_KEY, snapshot)
+  }
 
   const plan = useMemo(() => {
-    if (!generated) return null
+    if (!built) return null
     return buildPlan({
-      start: new Date(form.start),
+      start: new Date(built.start),
       deadline: DEADLINE,
-      sleepFrom: toMinutes(form.sleepFrom),
-      sleepTo: toMinutes(form.sleepTo),
-      completedUnits: form.units,
-      completedTopics,
+      sleepFrom: toMinutes(built.sleepFrom),
+      sleepTo: toMinutes(built.sleepTo),
+      completedUnits: built.units,
+      completedTopics: built.completedTopics,
     })
-  }, [generated, form, completedTopics])
+  }, [built])
 
   const update = (patch: Partial<Saved>) => {
     const next = { ...form, ...patch }
     setForm(next)
-    localStorage.setItem(KEY, JSON.stringify(next))
+    saveJson(KEY, next)
   }
   const toggleUnit = (id: string) => update({ units: form.units.includes(id) ? form.units.filter((u) => u !== id) : [...form.units, id] })
 
-  const byDay = new Map<string, Segment[]>()
-  plan?.segments.forEach((s) => {
-    const k = dayLabel(s.start)
-    byDay.set(k, [...(byDay.get(k) ?? []), s])
+  // a stable key per block: what it is, plus which occurrence of it (a topic split by sleep appears twice)
+  const keyed = useMemo(() => {
+    const seen = new Map<string, number>()
+    return (plan?.segments ?? []).map((seg) => {
+      const base = `${seg.kind}:${seg.topicId ?? seg.label}`
+      const n = seen.get(base) ?? 0
+      seen.set(base, n + 1)
+      return { seg, key: `${base}#${n}` }
+    })
+  }, [plan])
+  const toggleCheck = (key: string) => {
+    const next = checks.includes(key) ? checks.filter((k) => k !== key) : [...checks, key]
+    setChecks(next)
+    saveJson(CHECKS_KEY, next)
+  }
+  const actionable = keyed.filter((k) => k.seg.kind !== 'meal' && k.seg.kind !== 'sleep')
+  const doneCount = actionable.filter((k) => checks.includes(k.key)).length
+
+  const byDay = new Map<string, { seg: Segment; key: string }[]>()
+  keyed.forEach((k) => {
+    const day = dayLabel(k.seg.start)
+    byDay.set(day, [...(byDay.get(day) ?? []), k])
   })
 
   const field = 'mt-1.5 block w-full rounded-lg border border-white/10 bg-white/[0.06] px-2 py-2 text-[13px] text-white outline-none transition focus:border-[#e0803a] focus:bg-white/[0.1] [color-scheme:dark]'
-  const dayStudy = (segs: Segment[]) => segs.filter((s) => s.kind === 'study' || s.kind === 'practice' || s.kind === 'final').reduce((a, s) => a + (s.end.getTime() - s.start.getTime()) / 60000, 0)
+  const dayStudy = (items: { seg: Segment }[]) => items.map((i) => i.seg).filter((s) => s.kind === 'study' || s.kind === 'practice' || s.kind === 'final').reduce((a, s) => a + (s.end.getTime() - s.start.getTime()) / 60000, 0)
   const papersCount = plan?.segments.filter((s) => s.kind === 'practice').length ?? 0
   return (
     <section id="planner" aria-labelledby="plan-h" className="relative mb-12 scroll-mt-4 overflow-hidden rounded-2xl border border-white/10 bg-[#0d1517] p-6 text-white shadow-[0_20px_60px_-24px_rgba(0,0,0,0.7)] sm:p-8 print:bg-white print:text-black print:shadow-none">
@@ -148,7 +203,7 @@ export function Planner() {
         <div className="mt-4 flex flex-wrap items-center gap-3 print:hidden">
           <button
             type="button"
-            onClick={() => setGenerated(true)}
+            onClick={build}
             className="inline-flex items-center gap-2 rounded-lg bg-[#e0803a] px-5 py-2.5 text-sm font-semibold text-[#1a0f06] shadow-[0_8px_24px_-8px_rgba(224,128,58,0.8)] transition hover:-translate-y-0.5 hover:brightness-110"
           >
             <Sparkles size={15} aria-hidden /> {generated ? 'Rebuild timetable' : 'Build my timetable'}
@@ -164,6 +219,17 @@ export function Planner() {
         {plan?.error && <p className="mt-5 text-sm text-[#f4a0b4]">{plan.error}</p>}
         {plan && !plan.error && (
           <div className="mt-7">
+            <div className="mb-5 rounded-xl border border-white/10 bg-white/[0.05] px-4 py-3">
+              <div className="mb-2 flex items-baseline justify-between text-xs text-white/60">
+                <span>Ticked off</span>
+                <span className="num text-white">
+                  {doneCount} of {actionable.length} blocks
+                </span>
+              </div>
+              <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.08]">
+                <div className="h-full rounded-full bg-gradient-to-r from-[#e0803a] to-[#5fbf86] transition-all duration-500" style={{ width: `${actionable.length ? (doneCount / actionable.length) * 100 : 0}%` }} />
+              </div>
+            </div>
             <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
               {[
                 { v: fmtDur(plan.freeMinutes), l: 'free before 9:30 AM' },
@@ -183,17 +249,18 @@ export function Planner() {
               </p>
             )}
             <div className="space-y-8">
-              {[...byDay.entries()].map(([day, segs]) => (
+              {[...byDay.entries()].map(([day, items]) => (
                 <div key={day}>
                   <div className="mb-3 flex items-baseline justify-between border-b border-white/10 pb-2">
                     <h3 className="text-base font-semibold text-white">{day}</h3>
-                    <span className="num text-xs text-[#7fd0d5]">{fmtDur(Math.round(dayStudy(segs)))} of study</span>
+                    <span className="num text-xs text-[#7fd0d5]">{fmtDur(Math.round(dayStudy(items)))} of study</span>
                   </div>
                   <ul className="relative ml-[7px] space-y-2 border-l border-white/10 pl-5">
-                    {segs.map((s, i) => {
+                    {items.map(({ seg: s, key }, i) => {
                       const mins = Math.round((s.end.getTime() - s.start.getTime()) / 60000)
                       const quiet = s.kind === 'meal' || s.kind === 'sleep'
                       const Icon = KIND_ICON[s.kind]
+                      const checked = checks.includes(key)
                       return (
                         <li key={i} className="relative">
                           <span className={`absolute -left-[27px] top-3.5 h-2.5 w-2.5 rounded-full ring-4 ring-[#0d1517] ${KIND_DOT[s.kind]}`} />
@@ -207,17 +274,24 @@ export function Planner() {
                               <span className="num ml-auto">{fmtDur(mins)}</span>
                             </div>
                           ) : (
-                            <div className={`rounded-lg border px-4 py-3 transition hover:translate-x-0.5 ${KIND_CARD[s.kind]}`}>
+                            <div className={`rounded-lg border px-4 py-3 transition hover:translate-x-0.5 ${KIND_CARD[s.kind]} ${checked ? 'opacity-50' : ''}`}>
                               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() => toggleCheck(key)}
+                                  aria-label={`Mark done: ${s.label}`}
+                                  className="h-4 w-4 shrink-0 cursor-pointer accent-[#e0803a]"
+                                />
                                 <span className="num shrink-0 text-xs text-white/60">
                                   {hhmm(s.start)} – {hhmm(s.end)}
                                 </span>
                                 {s.topicId ? (
-                                  <Link to={`/topic/${s.topicId}`} className="min-w-0 flex-1 text-[14px] font-medium text-white hover:underline">
+                                  <Link to={`/topic/${s.topicId}`} className={`min-w-0 flex-1 text-[14px] font-medium text-white hover:underline ${checked ? 'line-through' : ''}`}>
                                     {s.label}
                                   </Link>
                                 ) : (
-                                  <span className="min-w-0 flex-1 text-[14px] font-semibold text-white">{s.label}</span>
+                                  <span className={`min-w-0 flex-1 text-[14px] font-semibold text-white ${checked ? 'line-through' : ''}`}>{s.label}</span>
                                 )}
                                 <span className="num rounded-full bg-white/10 px-2 py-0.5 text-[11px] text-white/70">{fmtDur(mins)}</span>
                               </div>

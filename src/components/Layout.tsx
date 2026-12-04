@@ -19,9 +19,9 @@ import {
   Sun,
   X,
 } from 'lucide-react'
-import { BOOK, UNITS, topicsOfUnit } from '../content'
+import { BOOK, TOPICS, UNITS, topicsOfUnit } from '../content'
 import { setTheme, storageError, useStore } from '../lib/store'
-import { FlowGlyph, StatusGlyph } from './ui'
+import { FlowGlyph, LOOP, StatusGlyph } from './ui'
 import { SearchPalette } from './SearchPalette'
 
 const NAV = [
@@ -67,7 +67,7 @@ function UnitTree({ onNavigate }: { onNavigate: () => void }) {
               <button
                 onClick={() => setOpen(isOpen ? null : u.id)}
                 aria-expanded={isOpen}
-                className="flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-left text-[13px] text-ink-2 hover:bg-sunken hover:text-ink"
+                className="flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-left text-[13px] text-ink-2 transition-colors hover:bg-sunken hover:text-ink"
               >
                 <FlowGlyph progress={done / topics.length} tone="ok" size={16} />
                 <span className="num w-4 text-[11px] text-muted">{u.number}</span>
@@ -199,12 +199,35 @@ function ThemeToggle({ className = '' }: { className?: string }) {
   )
 }
 
+function OverallProgress() {
+  const statuses = useStore((s) => s.topics)
+  const done = TOPICS.filter((t) => statuses[t.id]?.status === 'completed').length
+  return (
+    <div className="mx-1 mb-4 rounded-lg bg-sunken px-3 py-2.5">
+      <div className="mb-1.5 flex items-baseline justify-between text-[11px] text-muted">
+        <span>Syllabus covered</span>
+        <span className="num text-ink">
+          {done}/{TOPICS.length}
+        </span>
+      </div>
+      <div className="h-1 overflow-hidden rounded-full bg-rule">
+        <div className="h-full rounded-full bg-gradient-to-r from-[#e0803a] to-[#5fbf86] transition-all duration-700" style={{ width: `${(done / TOPICS.length) * 100}%` }} />
+      </div>
+    </div>
+  )
+}
+
 function Sidebar({ onNavigate, onSearch, showToggle = false }: { onNavigate: () => void; onSearch: () => void; showToggle?: boolean }) {
   return (
     <div className="flex h-full flex-col">
       <div className="flex items-start gap-1 pb-5 pt-1">
         <Link to="/" onClick={onNavigate} className="flex min-w-0 flex-1 items-center gap-2.5 px-3">
-          <FlowGlyph progress={1} tone="heat" size={26} />
+          <span className="group flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#0d1517] ring-1 ring-white/10">
+            <svg viewBox="0 0 24 24" width={24} height={24} aria-hidden className="gear-spin">
+              <path d={LOOP} fill="none" stroke="#e0803a" strokeWidth={1.6} strokeLinejoin="round" />
+              <circle cx={12} cy={12} r={3.2} fill="none" stroke="#e0803a" strokeWidth={1.6} />
+            </svg>
+          </span>
           <span className="min-w-0">
             <span className="block text-[15px] font-semibold leading-tight tracking-[-0.01em] text-ink">Industrial Desk</span>
             <span className="block text-[11px] text-muted">Industrial Engineering · ME207</span>
@@ -213,6 +236,7 @@ function Sidebar({ onNavigate, onSearch, showToggle = false }: { onNavigate: () 
         {showToggle && <ThemeToggle className="-mr-1" />}
       </div>
       {showToggle && <ThemeHint />}
+      <OverallProgress />
 
       <button
         onClick={onSearch}
@@ -232,13 +256,18 @@ function Sidebar({ onNavigate, onSearch, showToggle = false }: { onNavigate: () 
                 end={end}
                 onClick={onNavigate}
                 className={({ isActive }) =>
-                  `flex items-center gap-2.5 rounded-md px-3 py-1.5 text-[13.5px] ${
-                    isActive ? 'bg-sunken font-medium text-ink' : 'text-ink-2 hover:bg-sunken hover:text-ink'
+                  `group relative flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13.5px] transition-colors ${
+                    isActive ? 'bg-[#e0803a]/12 font-medium text-ink' : 'text-ink-2 hover:bg-sunken hover:text-ink'
                   }`
                 }
               >
-                <Icon size={15} aria-hidden />
-                {label}
+                {({ isActive }) => (
+                  <>
+                    <span aria-hidden className={`absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-[#e0803a] transition-opacity ${isActive ? 'opacity-100' : 'opacity-0'}`} />
+                    <Icon size={15} aria-hidden className={`transition-transform group-hover:scale-110 ${isActive ? 'text-[#e0803a]' : ''}`} />
+                    {label}
+                  </>
+                )}
               </NavLink>
             </li>
           ))}

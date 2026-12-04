@@ -1,0 +1,201 @@
+import { TOPICS, UNITS, topicsOfUnit } from '../content'
+import { topicFrequencies } from '../content/papers/analysis'
+
+/** The ME207 exam: 6 Dec 2026, planning deadline 09:30 (the paper starts at 10:00). */
+export const DEADLINE = new Date(2026, 11, 6, 9, 30)
+
+export type SegmentKind = 'study' | 'meal' | 'sleep' | 'practice' | 'final'
+
+export interface Segment {
+  start: Date
+  end: Date
+  kind: SegmentKind
+  label: string
+  topicId?: string
+  /** why this slot: tier and marks, or what to do in a practice block */
+  note?: string
+}
+
+export interface PlanInput {
+  start: Date
+  deadline: Date
+  /** minutes after midnight, e.g. 120 = 02:00 */
+  sleepFrom: number
+  sleepTo: number
+  completedUnits: string[]
+  completedTopics: string[]
+}
+
+export interface Plan {
+  segments: Segment[]
+  freeMinutes: number
+  studyMinutes: number
+  covered: { topicId: string; minutes: number }[]
+  skipped: string[]
+  error?: string
+}
+
+const MIN = 60_000
+const addMin = (d: Date, m: number) => new Date(d.getTime() + m * MIN)
+const minutesBetween = (a: Date, b: Date) => Math.round((b.getTime() - a.getTime()) / MIN)
+const atMinute = (day: Date, m: number) => new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, m)
+
+/** Fixed non-study blocks inside [start, deadline]: sleep each night, lunch and dinner. */
+function busyBlocks(start: Date, deadline: Date, sleepFrom: number, sleepTo: number) {
+  const out: { start: Date; end: Date; kind: SegmentKind; label: string }[] = []
+  const first = new Date(start.getFullYear(), start.getMonth(), start.getDate() - 1)
+  for (let d = first; d <= deadline; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) {
+    const sleepStart = atMinute(d, sleepFrom)
+    const sleepEnd = sleepTo > sleepFrom ? atMinute(d, sleepTo) : atMinute(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1), sleepTo)
+    out.push({ start: sleepStart, end: sleepEnd, kind: 'sleep', label: 'Sleep' })
+    out.push({ start: atMinute(d, 13 * 60), end: atMinute(d, 13 * 60 + 45), kind: 'meal', label: 'Lunch' })
+    out.push({ start: atMinute(d, 20 * 60), end: atMinute(d, 20 * 60 + 45), kind: 'meal', label: 'Dinner' })
+  }
+  return out
+    .map((b) => ({ ...b, start: b.start < start ? start : b.start, end: b.end > deadline ? deadline : b.end }))
+    .filter((b) => b.end > b.start)
+    .sort((a, b) => a.start.getTime() - b.start.getTime())
+}
+
+function freeIntervals(start: Date, deadline: Date, busy: { start: Date; end: Date }[]) {
+  const free: { start: Date; end: Date }[] = []
+  let cursor = start
+  for (const b of busy) {
+    if (b.start > cursor) free.push({ start: cursor, end: b.start })
+    if (b.end > cursor) cursor = b.end
+  }
+  if (cursor < deadline) free.push({ start: cursor, end: deadline })
+  return free.filter((f) => minutesBetween(f.start, f.end) >= 10)
+}
+
+interface Task {
+  kind: 'study' | 'practice' | 'final'
+  label: string
+  minutes: number
+  topicId?: string
+  note?: string
+}
+
+function describeTier(papers: number, marks: number, total: number): string {
+  if (papers === total) return `in both papers · ${Math.round(marks * 10) / 10} marks`
+  if (papers > 0) return `in ${papers} of ${total} papers · ${Math.round(marks * 10) / 10} marks`
+  return 'not asked yet, so lowest priority'
+}
+
+export function buildPlan(input: PlanInput): Plan {
+  const { start, deadline } = input
+  if (!(deadline > start)) return { segments: [], freeMinutes: 0, studyMinutes: 0, covered: [], skipped: [], error: 'The start time is after the deadline.' }
+
+  const busy = busyBlocks(start, deadline, input.sleepFrom, input.sleepTo)
+  const free = freeIntervals(start, deadline, busy)
+  const freeMinutes = free.reduce((s, f) => s + minutesBetween(f.start, f.end), 0)
+
+  /* ---- priority order ---- */
+  const freq = new Map(topicFrequencies().map((f) => [f.topicId, f]))
+  const total = 2
+  const remaining = TOPICS.filter((t) => !input.completedUnits.includes(t.unitId) && !input.completedTopics.includes(t.id))
+  const score = (id: string, highlighted: boolean) => {
+    const f = freq.get(id)
+    return (f?.papers ?? 0) * 100 + (f?.totalMarks ?? 0) * 4 + (highlighted ? 8 : 0)
+  }
+  const ordered = [...remaining].sort((a, b) => score(b.id, !!b.highlighted) - score(a.id, !!a.highlighted) || a.unitId.localeCompare(b.unitId))
+
+  /* ---- reserve the end of the timeline first: final revision, then timed papers working backwards ---- */
+  type Iv = { start: Date; end: Date }
+  let pool: Iv[] = free.map((f) => ({ ...f }))
+  const cutFromEnd = (minutes: number): Iv[] => {
+    // takes `minutes` of free time from the end of the pool, returning the pieces in time order
+    const taken: Iv[] = []
+    let need = minutes
+    while (need > 0 && pool.length > 0) {
+      const last = pool[pool.length - 1]
+      const len = minutesBetween(last.start, last.end)
+      if (len <= need) {
+        taken.unshift(pool.pop() as Iv)
+        need -= len
+      } else {
+        taken.unshift({ start: addMin(last.end, -need), end: last.end })
+        last.end = addMin(last.end, -need)
+        need = 0
+      }
+    }
+    return taken
+  }
+  const finalMin = Math.min(120, Math.max(30, Math.round(freeMinutes * 0.1)))
+  const finalPieces = cutFromEnd(finalMin)
+
+  const wantPapers = freeMinutes >= 720 ? 2 : freeMinutes >= 420 ? 1 : 0
+  const paperSlots: Iv[] = []
+  for (let i = pool.length - 1; i >= 0 && paperSlots.length < wantPapers; i--) {
+    while (paperSlots.length < wantPapers && minutesBetween(pool[i].start, pool[i].end) >= 180) {
+      const iv = pool[i]
+      paperSlots.unshift({ start: addMin(iv.end, -180), end: iv.end })
+      iv.end = addMin(iv.end, -180)
+    }
+  }
+  pool = pool.filter((iv) => minutesBetween(iv.start, iv.end) >= 10)
+  const contentCap = pool.reduce((sum, iv) => sum + minutesBetween(iv.start, iv.end), 0)
+
+  const tasks: Task[] = []
+  const covered: Plan['covered'] = []
+  const skipped: string[] = []
+  let used = 0
+  for (const t of ordered) {
+    const unit = UNITS.find((u) => u.id === t.unitId)
+    const base = unit && unit.hours > 0 ? (unit.hours * 60) / Math.max(1, topicsOfUnit(t.unitId).length) : 45
+    const f = freq.get(t.id)
+    const mult = (f?.papers ?? 0) >= total ? 1.25 : (f?.papers ?? 0) > 0 ? 1 : 0.7
+    let want = Math.round(Math.min(75, Math.max(30, base * 0.6 * mult)) / 5) * 5
+    const left = contentCap - used
+    if (left < 25) {
+      skipped.push(t.id)
+      continue
+    }
+    want = Math.min(want, left)
+    used += want
+    covered.push({ topicId: t.id, minutes: want })
+    tasks.push({ kind: 'study', label: t.title, minutes: want, topicId: t.id, note: describeTier(f?.papers ?? 0, f?.totalMarks ?? 0, total) })
+  }
+
+  /* ---- lay the content topics into the remaining free time, in priority order ---- */
+  const segments: Segment[] = []
+  const push = (st: Date, en: Date, t: Task) => {
+    const prev = segments[segments.length - 1]
+    if (prev && prev.kind === t.kind && prev.label === t.label && prev.end.getTime() === st.getTime()) prev.end = en
+    else segments.push({ start: st, end: en, kind: t.kind, label: t.label, topicId: t.topicId, note: t.note })
+  }
+  let fi = 0
+  let cursor = pool[0]?.start ?? start
+  for (const task of tasks) {
+    let left = task.minutes
+    while (left > 0 && fi < pool.length) {
+      const room = minutesBetween(cursor, pool[fi].end)
+      if (room <= 0) {
+        fi++
+        cursor = pool[fi]?.start ?? deadline
+        continue
+      }
+      const chunk = Math.min(left, room)
+      push(cursor, addMin(cursor, chunk), task)
+      cursor = addMin(cursor, chunk)
+      left -= chunk
+    }
+  }
+  // any time the topics did not use (rounding) goes to consolidation
+  while (fi < pool.length) {
+    if (minutesBetween(cursor, pool[fi].end) > 0)
+      push(cursor, pool[fi].end, { kind: 'study', label: 'Spare time: re-read key points of the topics above', minutes: 0, note: 'Consolidate: key points and flashcards.' })
+    fi++
+    cursor = pool[fi]?.start ?? deadline
+  }
+  const paperLabels = ['Timed paper: Nov/Dec 2025 (3 h), then mark it', 'Timed paper: Predicted paper A (3 h), then mark it']
+  const paperNotes = ['Sit it under exam conditions, then mark it with the scheme and note the weak topics.', 'Same again, then re-read the topics you lost marks on.']
+  paperSlots.forEach((iv, i) => segments.push({ start: iv.start, end: iv.end, kind: 'practice', label: paperLabels[i] ?? paperLabels[0], note: paperNotes[i] ?? paperNotes[0] }))
+  finalPieces.forEach((iv) =>
+    segments.push({ start: iv.start, end: iv.end, kind: 'final', label: 'Final revision: formula sheet, key points and the weak list', note: 'No new topics. Formulas, errata callouts and the Revision page only.' }),
+  )
+  for (const b of busy) segments.push({ start: b.start, end: b.end, kind: b.kind, label: b.label })
+  segments.sort((a, b) => a.start.getTime() - b.start.getTime())
+  const studyMinutes = segments.filter((s) => s.kind === 'study' || s.kind === 'practice' || s.kind === 'final').reduce((s, x) => s + minutesBetween(x.start, x.end), 0)
+  return { segments, freeMinutes, studyMinutes, covered, skipped }
+}

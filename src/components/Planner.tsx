@@ -16,7 +16,7 @@ interface Saved {
 
 const pad = (n: number) => String(n).padStart(2, '0')
 const toLocalInput = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
-const hhmm = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`
+const hhmm = (d: Date) => d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true }).replace('am', 'AM').replace('pm', 'PM')
 const dayLabel = (d: Date) => d.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })
 const toMinutes = (v: string) => {
   const [h, m] = v.split(':').map(Number)
@@ -83,9 +83,9 @@ export function Planner() {
     <section aria-labelledby="plan-h" className="mb-12 print:mb-0">
       <div className="mb-4 flex items-baseline justify-between gap-2">
         <h2 id="plan-h" className="flex items-center gap-2 text-[13px] font-semibold uppercase tracking-[0.1em] text-ink-2">
-          <CalendarClock size={15} aria-hidden /> Study planner · exam 6 Dec, 10:00
+          <CalendarClock size={15} aria-hidden /> Study planner · exam 6 Dec, 10:00 AM
         </h2>
-        <span className="text-xs text-muted">Plans up to 09:30 on 6 Dec, highest-priority topics first.</span>
+        <span className="text-xs text-muted">Plans up to 9:30 AM on 6 Dec, highest-priority topics first.</span>
       </div>
       <div className="rounded-xl border border-rule bg-surface p-4">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -131,7 +131,7 @@ export function Planner() {
               <Printer size={14} aria-hidden /> Print
             </button>
           )}
-          <span className="text-xs text-muted">Topics you mark Completed are also left out. Lunch 13:00 and dinner 20:00 are blocked for 45 min.</span>
+          <span className="text-xs text-muted">Topics you mark Completed are also left out. Lunch 1:00 PM and dinner 8:00 PM are blocked for 45 min.</span>
         </div>
 
         {plan?.error && <p className="mt-4 text-sm text-heat">{plan.error}</p>}
@@ -156,7 +156,7 @@ export function Planner() {
                     {segs.map((s, i) => {
                       const mins = Math.round((s.end.getTime() - s.start.getTime()) / 60000)
                       return (
-                        <li key={i} className={`grid grid-cols-[110px_1fr_auto] items-center gap-3 rounded-md border border-rule border-l-4 px-3 py-2 text-sm ${KIND_STYLE[s.kind]}`}>
+                        <li key={i} className={`grid grid-cols-[150px_1fr_auto] items-center gap-3 rounded-md border border-rule border-l-4 px-3 py-2 text-sm ${KIND_STYLE[s.kind]}`}>
                           <span className="num text-xs text-ink-2">
                             {hhmm(s.start)} – {hhmm(s.end)}
                           </span>

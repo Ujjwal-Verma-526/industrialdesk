@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, CalendarClock, FileText, ListOrdered, Map as MapIcon, Repeat, Star, Target } from 'lucide-react'
+import { ArrowRight, CalendarClock, FileText, Flame, ListOrdered, Map as MapIcon, Repeat, Star, Target } from 'lucide-react'
 import { FLASHCARDS, QUESTIONS, TOPICS, TOTAL_HOURS, UNITS, getTopic, topicsOfUnit } from '../content'
 import { PAPERS, paperScore } from '../content/papers'
 import { OFFICIAL, shortLabel, topicFrequencies } from '../content/papers/analysis'
@@ -57,75 +57,100 @@ function PriorityPanel({ statuses }: { statuses: Record<string, { status: TopicS
   const unitRows = UNITS.map((u) => {
     const fs = freq.filter((f) => f.unitId === u.id)
     const marks = papers.map((p) => fs.reduce((a, f) => a + (f.marksByPaper[p.id] ?? 0), 0))
-    const topicsHit = fs.filter((f) => f.papers > 0).length
-    return { u, marks, topicsHit, topics: fs.length, total: marks.reduce((a, b) => a + b, 0) }
+    return { u, marks, topicsHit: fs.filter((f) => f.papers > 0).length, topics: fs.length, total: marks.reduce((a, b) => a + b, 0) }
   })
+  const grand = Math.max(1, unitRows.reduce((a, r) => a + r.total, 0))
   const maxMark = Math.max(1, ...unitRows.flatMap((r) => r.marks))
   const ranked = freq
     .filter((f) => f.papers > 0)
     .sort((a, b) => b.papers - a.papers || b.totalMarks - a.totalMarks)
+  const maxTopic = Math.max(1, ...ranked.map((f) => f.totalMarks))
   const never = freq.filter((f) => f.papers === 0)
-  const tier = (n: number) => (n === papers.length ? { label: 'Both papers', cls: 'bg-heat-soft text-heat' } : { label: `${n} of ${papers.length}`, cls: 'bg-cool-soft text-cool' })
+  const round1 = (n: number) => Math.round(n * 10) / 10
+  const barColors = ['linear-gradient(90deg,#1b8a93,#5cc2c8)', 'linear-gradient(90deg,#e0803a,#f06c8c)']
   return (
-    <section id="priority" aria-labelledby="prio-h" className="mb-12 scroll-mt-4">
-      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="prio-h" className="text-[13px] font-semibold uppercase tracking-[0.1em] text-ink-2">
-          Exam priority · what came in the {papers.length} official papers
-        </h2>
-        <span className="text-xs text-muted">Marks are those printed on the parts, before the choice of questions.</span>
-      </div>
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-        <div className="rounded-xl border border-rule bg-surface p-4">
-          <div className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted">
-            {papers.map((p, i) => (
-              <span key={p.id} className="inline-flex items-center gap-1.5">
-                <span className={`inline-block h-2 w-3 rounded-sm ${i === 0 ? 'bg-cool' : 'bg-heat'}`} />
-                {shortLabel(p)}
-              </span>
-            ))}
-          </div>
-          <ul className="space-y-3">
-            {unitRows.map((r) => (
-              <li key={r.u.id}>
-                <div className="mb-1 flex items-baseline justify-between gap-2 text-[13px]">
-                  <span className="truncate text-ink">
-                    <span className="num text-muted">U{r.u.id.slice(1)}</span> {r.u.title}
-                  </span>
-                  <span className="num shrink-0 text-[11px] text-muted">
-                    {r.topicsHit}/{r.topics} topics asked
-                  </span>
-                </div>
-                {papers.map((p, i) => (
-                  <div key={p.id} className="flex items-center gap-2">
-                    <div className="h-2 flex-1 overflow-hidden rounded-sm bg-sunken">
-                      <div className={`h-full ${i === 0 ? 'bg-cool' : 'bg-heat'}`} style={{ width: `${(r.marks[i] / maxMark) * 100}%` }} />
-                    </div>
-                    <span className="num w-9 shrink-0 text-right text-[11px] text-ink-2">{r.marks[i] ? Math.round(r.marks[i] * 10) / 10 : '0'}</span>
-                  </div>
-                ))}
-              </li>
-            ))}
-          </ul>
+    <section id="priority" aria-labelledby="prio-h" className="relative mb-12 scroll-mt-4 overflow-hidden rounded-2xl border border-white/10 bg-[#0d1517] p-6 text-white shadow-[0_20px_60px_-24px_rgba(0,0,0,0.7)] sm:p-8">
+      <div aria-hidden className="pointer-events-none absolute -left-20 -top-24 h-[360px] w-[360px] rounded-full bg-[#f06c8c]/15 blur-3xl" />
+      <div aria-hidden className="pointer-events-none absolute -bottom-32 right-0 h-[320px] w-[320px] rounded-full bg-[#e0803a]/15 blur-3xl" />
+      <div className="relative">
+        <div className="num mb-2 flex items-center gap-2 text-[11px] uppercase tracking-[0.16em] text-[#f08aa3]">
+          <Flame size={13} aria-hidden /> Exam priority · from the {papers.length} official papers
         </div>
-        <div className="rounded-xl border border-rule bg-surface">
-          <ol className="max-h-[430px] divide-y divide-rule overflow-y-auto">
-            {ranked.map((f) => {
-              const t = tier(f.papers)
-              return (
-                <li key={f.topicId}>
-                  <Link to={`/topic/${f.topicId}`} className="flex items-center gap-3 px-4 py-2 hover:bg-paper">
-                    <StatusGlyph status={statuses[f.topicId]?.status ?? 'not-started'} size={15} />
-                    <span className="min-w-0 flex-1 truncate text-[13.5px] text-ink">{f.title}</span>
-                    <span className={`num shrink-0 rounded px-1.5 py-0.5 text-[10.5px] font-medium ${t.cls}`}>{t.label}</span>
-                    <span className="num w-[68px] shrink-0 whitespace-nowrap text-right text-[11px] text-muted">{Math.round(f.totalMarks * 10) / 10} marks</span>
-                  </Link>
+        <h2 id="prio-h" className="text-[28px] font-semibold leading-tight tracking-[-0.02em] sm:text-[36px]">
+          Where the marks actually are.
+        </h2>
+        <p className="mt-2 max-w-2xl text-sm text-white/60">Marks printed on the parts, before the choice of questions. The hotter the bar, the more marks that unit has carried.</p>
+
+        <div className="mt-7 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
+          <div className="rounded-xl border border-white/10 bg-white/[0.04] p-5 backdrop-blur">
+            <div className="mb-4 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-white/60">
+              {papers.map((p, i) => (
+                <span key={p.id} className="inline-flex items-center gap-1.5">
+                  <span className="inline-block h-2 w-4 rounded-full" style={{ background: barColors[i % 2] }} />
+                  {shortLabel(p)}
+                </span>
+              ))}
+            </div>
+            <ul className="space-y-4">
+              {unitRows.map((r) => (
+                <li key={r.u.id}>
+                  <div className="mb-1.5 flex items-baseline gap-2 text-[13px]">
+                    <span className="num rounded bg-white/10 px-1.5 py-0.5 text-[10.5px] text-white/70">U{r.u.number}</span>
+                    <span className="min-w-0 flex-1 truncate text-white/90">{r.u.title}</span>
+                    <span className="num text-lg font-semibold tabular-nums text-white">{round1(r.total)}</span>
+                    <span className="num w-10 text-right text-[11px] text-[#e0a06a]">{Math.round((r.total / grand) * 100)}%</span>
+                  </div>
+                  {r.marks.map((m, i) => (
+                    <div key={i} className="mb-1 flex items-center gap-2">
+                      <div className="h-2 flex-1 overflow-hidden rounded-full bg-white/[0.07]">
+                        <div className="h-full rounded-full transition-all duration-700" style={{ width: `${(m / maxMark) * 100}%`, background: barColors[i % 2], boxShadow: m > 0 ? '0 0 12px rgba(224,128,58,0.45)' : 'none' }} />
+                      </div>
+                      <span className="num w-8 text-right text-[11px] text-white/55">{m ? round1(m) : 0}</span>
+                    </div>
+                  ))}
+                  <div className="num text-[10.5px] text-white/40">
+                    {r.topicsHit} of {r.topics} topics asked
+                  </div>
                 </li>
-              )
-            })}
-          </ol>
-          <p className="border-t border-rule px-4 py-2.5 text-xs text-muted">
-            Never asked in either paper ({never.length}): {never.map((f) => f.title).join(' · ')}. Not asked yet is not the same as safe: the syllabus lists them.
-          </p>
+              ))}
+            </ul>
+          </div>
+
+          <div className="flex flex-col rounded-xl border border-white/10 bg-white/[0.04] backdrop-blur">
+            <div className="flex items-center justify-between border-b border-white/10 px-5 py-3 text-[11px] uppercase tracking-[0.14em] text-white/50">
+              <span>Topic leaderboard</span>
+              <span>{ranked.length} asked</span>
+            </div>
+            <ol className="max-h-[470px] overflow-y-auto">
+              {ranked.map((f, i) => {
+                const both = f.papers === papers.length
+                return (
+                  <li key={f.topicId} className="border-b border-white/[0.06] last:border-0">
+                    <Link to={`/topic/${f.topicId}`} className="group flex items-center gap-3 px-5 py-2.5 transition-colors hover:bg-white/[0.06]">
+                      <span className={`num w-6 text-right text-lg font-semibold tabular-nums ${i < 3 ? 'text-[#e0803a]' : 'text-white/30'}`}>{i + 1}</span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <StatusGlyph status={statuses[f.topicId]?.status ?? 'not-started'} size={14} />
+                          <span className="truncate text-[13.5px] text-white/90 group-hover:text-white">{f.title}</span>
+                        </div>
+                        <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-white/[0.07]">
+                          <div className="h-full rounded-full" style={{ width: `${(f.totalMarks / maxTopic) * 100}%`, background: both ? barColors[1] : barColors[0] }} />
+                        </div>
+                      </div>
+                      <span className={`num inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-semibold ${both ? 'bg-[#f06c8c]/20 text-[#f4a0b4]' : 'bg-[#5cc2c8]/15 text-[#7fd0d5]'}`}>
+                        {both && <Flame size={10} aria-hidden />}
+                        {both ? 'Both' : `${f.papers} of ${papers.length}`}
+                      </span>
+                      <span className="num w-12 shrink-0 whitespace-nowrap text-right text-[12px] text-white/60">{round1(f.totalMarks)}m</span>
+                    </Link>
+                  </li>
+                )
+              })}
+            </ol>
+            <p className="border-t border-white/10 px-5 py-3 text-xs leading-relaxed text-white/45">
+              <span className="text-white/65">Never asked ({never.length}):</span> {never.map((f) => f.title).join(' · ')}. Not asked yet is not the same as safe: the syllabus lists them.
+            </p>
+          </div>
         </div>
       </div>
     </section>
@@ -196,10 +221,10 @@ export function Dashboard() {
                 </Link>
               )}
               <button type="button" onClick={() => jumpTo('planner')} className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-white/[0.07] px-4 py-2.5 text-sm font-medium text-white transition hover:-translate-y-0.5 hover:bg-white/[0.13]">
-                <CalendarClock size={15} aria-hidden /> Timetable
+                <CalendarClock size={15} aria-hidden /> Build yourself a time table
               </button>
               <button type="button" onClick={() => jumpTo('priority')} className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-white/[0.07] px-4 py-2.5 text-sm font-medium text-white transition hover:-translate-y-0.5 hover:bg-white/[0.13]">
-                <ListOrdered size={15} aria-hidden /> Priority
+                <ListOrdered size={15} aria-hidden /> Check Priority of Units
               </button>
               <Link to="/syllabus" className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-white/[0.07] px-4 py-2.5 text-sm font-medium text-white transition hover:-translate-y-0.5 hover:bg-white/[0.13]">
                 <MapIcon size={15} aria-hidden /> Syllabus map

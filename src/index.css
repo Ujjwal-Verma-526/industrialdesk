@@ -175,9 +175,12 @@ body {
 }
 .prose-te strong {
   font-weight: 650;
-  background: linear-gradient(transparent 58%, color-mix(in srgb, var(--sec, #e0803a) 30%, transparent) 58%);
-  padding: 0 0.12em;
-  border-radius: 2px;
+  background: color-mix(in srgb, var(--sec, #e0803a) 26%, transparent);
+  padding: 0.08em 0.22em;
+  margin: 0 -0.04em;
+  border-radius: 4px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 .prose-te li > strong:first-child,
 .prose-te p > strong:first-child {
@@ -319,6 +322,7 @@ body {
 .callout strong {
   background: none;
   padding: 0;
+  margin: 0;
 }
 .callout-note .callout-label {
   color: var(--cool);

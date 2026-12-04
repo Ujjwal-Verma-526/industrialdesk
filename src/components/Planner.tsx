@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { BookOpen, CalendarClock, Coffee, Flag, Moon, Printer, Sparkles, Timer, Utensils, X } from 'lucide-react'
+import { BookOpen, CalendarClock, Coffee, Flag, Moon, Printer, RotateCw, Sparkles, Timer, Utensils, X } from 'lucide-react'
 import { TOPICS, UNITS, getTopic } from '../content'
 import { DEADLINE, buildPlan, type Segment, type SegmentKind } from '../lib/planner'
 import { useStore } from '../lib/store'
@@ -74,6 +74,9 @@ interface Built {
   completedTopics: string[]
   /** older saved timetables have none */
   breaks?: BreakItem[]
+  /** from earlier sittings: share of each topic already studied, and timed papers already sat */
+  progress?: Record<string, number>
+  papersDone?: number
 }
 
 const BUILT_KEY = 'industrial-desk:planner-built'
@@ -107,6 +110,8 @@ export function Planner() {
   const [breakAt, setBreakAt] = useState(() => toLocalInput(new Date()))
   const [breakLen, setBreakLen] = useState(15)
   const [breakError, setBreakError] = useState('')
+  const [nowAt, setNowAt] = useState(() => toLocalInput(new Date()))
+  const [nowError, setNowError] = useState('')
 
   const build = () => {
     // a rebuild keeps the breaks already added
@@ -124,6 +129,8 @@ export function Planner() {
       sleepTo: toMinutes(built.sleepTo),
       completedUnits: built.units,
       completedTopics: built.completedTopics,
+      progress: built.progress,
+      papersDone: built.papersDone,
       breaks: (built.breaks ?? []).map((b) => {
         const st = new Date(b.start)
         return { id: b.id, start: st, end: new Date(st.getTime() + b.minutes * 60_000), label: 'Break' }
@@ -143,6 +150,35 @@ export function Planner() {
     if (st >= DEADLINE) return setBreakError('That is after the 9:30 AM deadline.')
     setBreakError('')
     saveBreaks([...(built?.breaks ?? []), { id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, start: startStr, minutes }])
+  }
+  /** "I have done up to here, and it is now this time": keep what is ticked, drop what is not, and re-plan from the real time */
+  const continueFrom = () => {
+    if (!built || !plan) return
+    const st = new Date(nowAt)
+    if (Number.isNaN(st.getTime())) return setNowError('Pick the time it is now.')
+    if (st >= DEADLINE) return setNowError('That is after the 9:30 AM deadline.')
+    setNowError('')
+    const tickedMin = new Map<string, number>()
+    let papers = 0
+    keyed.forEach(({ seg, key }) => {
+      if (!checks.includes(key)) return
+      if (seg.kind === 'practice') papers += 1
+      else if (seg.kind === 'study' && seg.topicId) tickedMin.set(seg.topicId, (tickedMin.get(seg.topicId) ?? 0) + (seg.end.getTime() - seg.start.getTime()) / 60000)
+    })
+    const progress = { ...(built.progress ?? {}) }
+    for (const c of plan.covered) {
+      const done = tickedMin.get(c.topicId) ?? 0
+      if (done <= 0) continue
+      const before = progress[c.topicId] ?? 0
+      progress[c.topicId] = Math.min(1, before + (1 - before) * Math.min(1, done / c.minutes))
+    }
+    const next: Built = { ...built, start: nowAt, progress, papersDone: (built.papersDone ?? 0) + papers, breaks: (built.breaks ?? []).filter((b) => new Date(b.start) >= st) }
+    setBuilt(next)
+    saveJson(BUILT_KEY, next)
+    // the ticks are now part of the saved progress; stale ticks would wrongly tick the new blocks
+    setChecks([])
+    saveJson(CHECKS_KEY, [])
+    update({ start: nowAt })
   }
   const removeBreak = (id: string) => saveBreaks((built?.breaks ?? []).filter((b) => b.id !== id))
 
@@ -267,6 +303,33 @@ export function Planner() {
               <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.08]">
                 <div className="h-full rounded-full bg-gradient-to-r from-[#e0803a] to-[#5fbf86] transition-all duration-500" style={{ width: `${actionable.length ? (doneCount / actionable.length) * 100 : 0}%` }} />
               </div>
+            </div>
+            <div className="mb-4 rounded-xl border border-[#5cc2c8]/25 bg-[#5cc2c8]/[0.07] px-4 py-3 print:hidden">
+              <div className="flex flex-wrap items-end gap-3">
+                <div className="flex items-center gap-2 pb-2 text-sm font-medium text-[#9be0e4]">
+                  <RotateCw size={15} aria-hidden /> Continue from now
+                </div>
+                <label className="text-[11px] uppercase tracking-[0.12em] text-white/50">
+                  The time is now
+                  <input type="datetime-local" value={nowAt} onChange={(e) => setNowAt(e.target.value)} className={`${field} w-[210px]`} />
+                </label>
+                <button type="button" onClick={() => setNowAt(toLocalInput(new Date()))} className="rounded-lg border border-white/15 bg-white/[0.07] px-3 py-2 text-sm text-white transition hover:bg-white/[0.13]">
+                  Use the clock
+                </button>
+                <button type="button" onClick={continueFrom} className="rounded-lg bg-[#5cc2c8] px-4 py-2 text-sm font-semibold text-[#06191b] transition hover:brightness-110">
+                  Continue from this time
+                </button>
+              </div>
+              <p className="mt-2 text-xs text-white/50">
+                Tick every block you really finished, then press this. Ticked work is kept as done, anything you missed or only half did goes back into the queue, and the rest is re-planned from the time above up to 9:30 AM.
+              </p>
+              {nowError && <p className="mt-1 text-xs text-[#f4a0b4]">{nowError}</p>}
+              {(plan.finished.length > 0 || (built?.papersDone ?? 0) > 0) && (
+                <p className="mt-1 text-xs text-[#9be0e4]">
+                  Already done in earlier sittings: {plan.finished.length} topic{plan.finished.length === 1 ? '' : 's'}
+                  {(built?.papersDone ?? 0) > 0 ? `, ${built?.papersDone} timed paper${built?.papersDone === 1 ? '' : 's'}` : ''}.
+                </p>
+              )}
             </div>
             <div className="mb-6 rounded-xl border border-[#e0a548]/25 bg-[#e0a548]/[0.07] px-4 py-3 print:hidden">
               <div className="flex flex-wrap items-end gap-3">

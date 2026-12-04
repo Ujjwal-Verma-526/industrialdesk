@@ -4,6 +4,7 @@ import { FLASHCARDS, QUESTIONS, TOPICS, TOTAL_HOURS, UNITS, getTopic, topicsOfUn
 import { PAPERS, paperScore } from '../content/papers'
 import { OFFICIAL, shortLabel, topicFrequencies } from '../content/papers/analysis'
 import { isCardDue, isWeak, useStore, type TopicStatus } from '../lib/store'
+import { Planner } from '../components/Planner'
 import { FlowGlyph, STATUS_META, StatusGlyph } from '../components/ui'
 
 function unitStats(unitId: string, statuses: Record<string, { status: TopicStatus } | undefined>) {
@@ -206,6 +207,8 @@ export function Dashboard() {
           })}
         </ol>
       </section>
+
+      <Planner />
 
       <PriorityPanel statuses={s.topics} />
 

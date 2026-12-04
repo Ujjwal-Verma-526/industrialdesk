@@ -35,6 +35,10 @@ export interface PlanInput {
   completedUnits: string[]
   completedTopics: string[]
   breaks?: PlanBreak[]
+  /** share (0 to 1) of each topic already studied, from earlier sittings; a topic that is nearly done is dropped */
+  progress?: Record<string, number>
+  /** timed papers already sat, so fewer are scheduled */
+  papersDone?: number
 }
 
 export interface Plan {
@@ -43,6 +47,8 @@ export interface Plan {
   studyMinutes: number
   covered: { topicId: string; minutes: number }[]
   skipped: string[]
+  /** topics dropped because earlier sittings already covered them */
+  finished: string[]
   error?: string
 }
 
@@ -117,7 +123,7 @@ function describeTier(papers: number, marks: number, total: number): string {
 
 export function buildPlan(input: PlanInput): Plan {
   const { start, deadline } = input
-  if (!(deadline > start)) return { segments: [], freeMinutes: 0, studyMinutes: 0, covered: [], skipped: [], error: 'The start time is after the deadline.' }
+  if (!(deadline > start)) return { segments: [], freeMinutes: 0, studyMinutes: 0, covered: [], skipped: [], finished: [], error: 'The start time is after the deadline.' }
 
   const busy = busyBlocks(start, deadline, input.sleepFrom, input.sleepTo, input.breaks ?? [])
   const free = freeIntervals(start, deadline, busy)
@@ -157,7 +163,8 @@ export function buildPlan(input: PlanInput): Plan {
   const finalMin = Math.min(120, Math.max(30, Math.round(freeMinutes * 0.1)))
   const finalPieces = cutFromEnd(finalMin)
 
-  const wantPapers = freeMinutes >= 720 ? 2 : freeMinutes >= 420 ? 1 : 0
+  const papersDone = input.papersDone ?? 0
+  const wantPapers = Math.max(0, (freeMinutes >= 720 ? 2 : freeMinutes >= 420 ? 1 : 0) - papersDone)
   const paperSlots: Iv[] = []
   for (let i = pool.length - 1; i >= 0 && paperSlots.length < wantPapers; i--) {
     while (paperSlots.length < wantPapers && minutesBetween(pool[i].start, pool[i].end) >= 180) {
@@ -171,12 +178,20 @@ export function buildPlan(input: PlanInput): Plan {
 
   /* every remaining topic gets a slot: ideal lengths first, then shrunk (never below 15 min) to fit the free time */
   const MIN_SLOT = 15
-  const ideal = ordered.map((t) => {
+  const progress = input.progress ?? {}
+  const finished: string[] = []
+  const ideal = ordered.flatMap((t) => {
     const unit = UNITS.find((u) => u.id === t.unitId)
     const base = unit && unit.hours > 0 ? (unit.hours * 60) / Math.max(1, topicsOfUnit(t.unitId).length) : 45
     const f = freq.get(t.id)
     const mult = (f?.papers ?? 0) >= total ? 1.25 : (f?.papers ?? 0) > 0 ? 1 : 0.7
-    return { t, f, minutes: Math.round(Math.min(75, Math.max(30, base * 0.6 * mult)) / 5) * 5 }
+    const full = Math.round(Math.min(75, Math.max(30, base * 0.6 * mult)) / 5) * 5
+    const done = Math.min(1, Math.max(0, progress[t.id] ?? 0))
+    if (done >= 0.8) {
+      finished.push(t.id)
+      return []
+    }
+    return [{ t, f, minutes: done > 0 ? Math.max(15, Math.round((full * (1 - done)) / 5) * 5) : full }]
   })
   const idealTotal = ideal.reduce((a, x) => a + x.minutes, 0)
   const factor = idealTotal > contentCap ? contentCap / idealTotal : 1
@@ -244,12 +259,14 @@ export function buildPlan(input: PlanInput): Plan {
   }
   const paperLabels = ['Timed paper: Nov/Dec 2025 (3 h), then mark it', 'Timed paper: Predicted paper A (3 h), then mark it']
   const paperNotes = ['Sit it under exam conditions, then mark it with the scheme and note the weak topics.', 'Same again, then re-read the topics you lost marks on.']
-  paperSlots.forEach((iv, i) => segments.push({ start: iv.start, end: iv.end, kind: 'practice', label: paperLabels[i] ?? paperLabels[0], note: paperNotes[i] ?? paperNotes[0] }))
+  paperSlots.forEach((iv, i) =>
+    segments.push({ start: iv.start, end: iv.end, kind: 'practice', label: paperLabels[papersDone + i] ?? paperLabels[0], note: paperNotes[papersDone + i] ?? paperNotes[0] }),
+  )
   finalPieces.forEach((iv) =>
     segments.push({ start: iv.start, end: iv.end, kind: 'final', label: 'Final revision: formula sheet, key points and the weak list', note: 'No new topics. Formulas, errata callouts and the Revision page only.' }),
   )
   for (const b of busy) segments.push({ start: b.start, end: b.end, kind: b.kind, label: b.label, breakId: b.breakId })
   segments.sort((a, b) => a.start.getTime() - b.start.getTime())
   const studyMinutes = segments.filter((s) => s.kind === 'study' || s.kind === 'practice' || s.kind === 'final').reduce((s, x) => s + minutesBetween(x.start, x.end), 0)
-  return { segments, freeMinutes, studyMinutes, covered, skipped }
+  return { segments, freeMinutes, studyMinutes, covered, skipped, finished }
 }

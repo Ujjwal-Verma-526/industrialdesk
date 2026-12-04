@@ -11,6 +11,7 @@ import {
   ListChecks,
   Menu,
   Monitor,
+  ArrowUp,
   Moon,
   Repeat,
   Search,
@@ -145,10 +146,44 @@ function useSystemDark(): boolean {
  * the OS is currently showing, so the first click always visibly changes the page.
  * The three-way switch in the sidebar footer is still there to go back to "system".
  */
-function ThemeToggle({ className = '' }: { className?: string }) {
+function useIsDark(): boolean {
   const theme = useStore((s) => s.theme)
   const systemDark = useSystemDark()
-  const isDark = theme === 'dark' || (theme === 'system' && systemDark)
+  return theme === 'dark' || (theme === 'system' && systemDark)
+}
+
+/** Types the hint out letter by letter, with an arrow underneath pointing up at the toggle icon. */
+function ThemeHint() {
+  const isDark = useIsDark()
+  const full = isDark ? 'Switch to light mode' : 'Switch to dark mode'
+  const [shown, setShown] = useState(0)
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setShown(full.length)
+      return
+    }
+    setShown(0)
+    let i = 0
+    const id = window.setInterval(() => {
+      i += 1
+      setShown(i)
+      if (i >= full.length) window.clearInterval(id)
+    }, 55)
+    return () => window.clearInterval(id)
+  }, [full])
+  return (
+    <div aria-hidden className="-mt-3 mb-3 flex items-center justify-end gap-1.5 pr-2.5 text-[11px] text-muted">
+      <span className="num">
+        {full.slice(0, shown)}
+        <span className={`ml-px inline-block h-3 w-[1.5px] translate-y-[2px] bg-[#e0803a] ${shown >= full.length ? 'animate-pulse' : ''}`} />
+      </span>
+      <ArrowUp size={13} className="text-[#e0803a]" />
+    </div>
+  )
+}
+
+function ThemeToggle({ className = '' }: { className?: string }) {
+  const isDark = useIsDark()
   const label = isDark ? 'Switch to light mode' : 'Switch to dark mode'
   const Icon = isDark ? Sun : Moon
   return (
@@ -177,6 +212,7 @@ function Sidebar({ onNavigate, onSearch, showToggle = false }: { onNavigate: () 
         </Link>
         {showToggle && <ThemeToggle className="-mr-1" />}
       </div>
+      {showToggle && <ThemeHint />}
 
       <button
         onClick={onSearch}

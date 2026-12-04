@@ -50,7 +50,9 @@ Four key elements: it is a **probability**, it concerns **intended function**, i
 
 $$\text{MTBF} = \frac{\text{Operating time}}{\text{Number of failures}} = \frac{\text{Total time} - \text{Non-operating time}}{\text{Number of failures}}$$
 
-**Memoryless property** of the exponential: the chance of surviving the next hour does not depend on age; no wear-out in this phase.`,
+**Memoryless property** of the exponential: the chance of surviving the next hour does not depend on age; no wear-out in this phase.
+
+![Bath-tub failure curve: initial phase, chance failure, wear-out (Kumar Fig. 12-4).](diagram:bathtub)`,
       },
     ],
     keyPoints: [

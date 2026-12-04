@@ -105,7 +105,9 @@ Industrial engineering decides the most effective way to use the basic factors o
 By volume and variety, systems are **job-shop, batch, mass and continuous**. The first three are **discrete** (set-up changes to suit different products: auto, electronics, textiles). **Continuous** systems make one product in one fixed sequence, 24 hours a day (refinery, chemical and power plants).
 
 > [!NOTE]
-> Volume rises and variety falls as you move job → batch → mass → continuous.`,
+> Volume rises and variety falls as you move job → batch → mass → continuous.
+
+![Production system of an organisation: raw material goes through value-addition subsystems to finished goods, with control subsystems feeding back (Kumar Fig. 1-1).](diagram:prod-system)`,
       },
       {
         id: 'four-types',
@@ -127,7 +129,9 @@ By volume and variety, systems are **job-shop, batch, mass and continuous**. The
 
 **Mass**: large volumes of discrete parts on a line. *Advantages*: high rate, short cycle time, low unit cost. *Limits*: one breakdown stops the whole line, layout is inflexible, high investment, the **slowest operation sets the cycle time**.
 
-**Continuous**: items flow through conveyors or transfer devices. *Advantages*: highest rate and capacity use, limited skill needed. *Limits*: no flexibility, very high investment, limited product differentiation.`,
+**Continuous**: items flow through conveyors or transfer devices. *Advantages*: highest rate and capacity use, limited skill needed. *Limits*: no flexibility, very high investment, limited product differentiation.
+
+![Types of production systems by variety and volume: job shop, batch, mass and continuous (Kumar Fig. 1-2).](diagram:prod-types)`,
       },
       {
         id: 'selection',
@@ -173,7 +177,9 @@ By volume and variety, systems are **job-shop, batch, mass and continuous**. The
 
 $$\text{Productivity} = \frac{\text{Output}}{\text{Input}}$$
 
-It rises if output grows for the same input, input falls for the same output, or output grows faster than input. Higher production does not by itself mean higher productivity.`,
+It rises if output grows for the same input, input falls for the same output, or output grows faster than input. Higher production does not by itself mean higher productivity.
+
+![The productivity cycle: measurement, comparison, target planning, improvement (Kumar Fig. 1-3).](diagram:productivity-cycle)`,
       },
       {
         id: 'partial',

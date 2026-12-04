@@ -95,7 +95,7 @@ export function PapersPage() {
       )}
 
       <section className="mt-12 max-w-3xl">
-        <h2 className="mb-3 text-[13px] font-semibold uppercase tracking-[0.1em] text-ink-2">Course outcomes on the paper</h2>
+        <h2 className="mb-3 text-[13px] font-semibold uppercase tracking-[0.1em] text-ink-2">ME207 course outcomes</h2>
         <dl className="divide-y divide-rule rounded-xl border border-rule bg-surface text-sm">
           {(Object.keys(CO_LABEL) as CO[]).map((co) => (
             <div key={co} className="grid grid-cols-[64px_1fr] gap-3 px-4 py-2.5">
@@ -104,7 +104,7 @@ export function PapersPage() {
             </div>
           ))}
         </dl>
-        <p className="mt-2 text-xs text-muted">The paper prints only the CO tags. These meanings are inferred from the November 2024 paper. The November 2025 paper tags its questions differently (for example its jet question is CO-3), so for that paper go by the topic, not the tag.</p>
+        <p className="mt-2 text-xs text-muted">The ME207 papers do not tag questions with course outcomes; these are the six printed in the syllabus, for reference.</p>
       </section>
     </div>
   )

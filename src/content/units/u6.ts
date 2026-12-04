@@ -161,7 +161,31 @@ Handling must be integrated with: transport to the plant; **receiving, storage a
 
 **Industrial trucks** (horizontal path, no area restriction, intermittent flow, the most flexible): **hand trucks and dollies**, **pallet jacks** (manual or powered), **walkie stacker**, **counterbalanced (fork-lift) truck**.
 
-**AGV (automated guided vehicle)**: driverless; for high labour cost, hazardous areas, low to medium volume, medium to long distances; guided by wire, tape or paint (fixed path) or by software and lasers (free-ranging).`,
+**AGV (automated guided vehicle)**: driverless; for high labour cost, hazardous areas, low to medium volume, medium to long distances; guided by wire, tape or paint (fixed path) or by software and lasers (free-ranging).
+
+![Chute conveyor and wheel conveyor (Kumar Figs. 9-1, 9-2).](diagram:conv-chute-wheel)
+
+![Roller conveyor and flat belt conveyor (Kumar Figs. 9-3, 9-4).](diagram:conv-roller-belt)
+
+![Bucket conveyor (Kumar Fig. 9-5).](diagram:conv-bucket)
+
+![Screw conveyor (Kumar Fig. 9-6).](diagram:conv-screw)
+
+![Pneumatic conveyor and vertical lift conveyor (Kumar Figs. 9-7, 9-8).](diagram:conv-pneu-lift)
+
+![Trolley (overhead) conveyor (Kumar Fig. 9-9).](diagram:conv-trolley)
+
+![Jib crane and bridge crane (Kumar Figs. 9-10, 9-11).](diagram:cranes-jib-bridge)
+
+![Gantry crane and stacker crane (Kumar Figs. 9-12, 9-13).](diagram:cranes-gantry-stacker)
+
+![Hand trucks: two-wheeled truck, dolly, floor hand truck (Kumar Fig. 9-14).](diagram:trucks-hand)
+
+![Manual and powered pallet jacks (Kumar Fig. 9-15).](diagram:pallet-jacks)
+
+![Walkie stacker and counterbalanced fork-lift truck (Kumar Figs. 9-16, 9-17).](diagram:walkie-forklift)
+
+![Automatic guided vehicle, AGV (Kumar Fig. 9-18).](diagram:agv)`,
       },
       {
         id: 'asrs',

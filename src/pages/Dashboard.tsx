@@ -257,40 +257,60 @@ export function Dashboard() {
       </section>
 
       <section aria-labelledby="units-h" className="mb-12">
-        <h2 id="units-h" className="mb-4 text-[13px] font-semibold uppercase tracking-[0.1em] text-ink-2">
-          Units
-        </h2>
-        <ol className="grid grid-cols-1 gap-px overflow-hidden rounded-xl border border-rule bg-rule sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mb-4 flex items-baseline justify-between">
+          <h2 id="units-h" className="text-[13px] font-semibold uppercase tracking-[0.1em] text-ink-2">
+            Units
+          </h2>
+          <span className="num text-xs text-muted">{TOTAL_HOURS} contact hours · tap a unit to open it</span>
+        </div>
+        <ol className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {UNITS.map((u) => {
             const st = unitStats(u.id, s.topics)
             const hl = topicsOfUnit(u.id).some((t) => t.highlighted)
+            const pct = Math.round((st.completed / st.total) * 100)
+            const extra = u.hours === 0
             return (
-              <li key={u.id} className="bg-surface">
-                <Link to={`/syllabus#${u.id}`} className="group flex h-full flex-col gap-3 p-5 transition-colors hover:bg-paper">
-                  <div className="flex items-start justify-between gap-3">
-                    <span className="num text-[11px] text-muted">
-                      UNIT {u.number} · {u.hours} h
+              <li key={u.id}>
+                <Link
+                  to={`/syllabus#${u.id}`}
+                  className="group relative flex h-full min-h-[190px] flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#0d1517] p-5 text-white shadow-[0_12px_36px_-18px_rgba(0,0,0,0.7)] transition duration-300 hover:-translate-y-1 hover:border-[#e0803a]/60 hover:shadow-[0_22px_48px_-16px_rgba(224,128,58,0.45)]"
+                >
+                  <span aria-hidden className="num pointer-events-none absolute -right-2 -top-6 select-none text-[120px] font-bold leading-none text-white/[0.05] transition-colors duration-300 group-hover:text-[#e0803a]/[0.14]">
+                    {extra ? '+' : u.number}
+                  </span>
+                  <svg aria-hidden viewBox="0 0 24 24" className="pointer-events-none absolute -bottom-10 -right-10 h-40 w-40 opacity-[0.07] transition duration-700 group-hover:rotate-45 group-hover:opacity-[0.16]">
+                    <path d={LOOP} fill="none" stroke="#e0803a" strokeWidth={0.6} strokeLinejoin="round" />
+                  </svg>
+                  <div className="relative flex items-center justify-between gap-3">
+                    <span className="num text-[11px] uppercase tracking-[0.16em] text-[#e0a06a]">
+                      {extra ? 'Extra · off-syllabus' : `Unit ${u.number} · ${u.hours} h`}
                     </span>
                     {hl && (
-                      <span className="flex items-center gap-1 text-[11px] text-warn">
-                        <Star size={11} fill="currentColor" aria-hidden /> in past papers
+                      <span className="flex items-center gap-1 rounded-full bg-[#e0a548]/15 px-2 py-0.5 text-[10.5px] font-medium text-[#f0cf90]">
+                        <Star size={10} fill="currentColor" aria-hidden /> in past papers
                       </span>
                     )}
                   </div>
-                  <div className="flex items-center gap-3">
-                    <FlowGlyph progress={st.completed / st.total} tone="ok" size={34} />
-                    <h3 className="text-[16px] font-semibold leading-snug text-ink">{u.title}</h3>
-                  </div>
-                  <div className="h-1 overflow-hidden rounded-full bg-sunken">
-                    <div className="h-full rounded-full bg-ok transition-all duration-700" style={{ width: `${(st.completed / st.total) * 100}%` }} />
-                  </div>
-                  <div className="mt-auto flex items-center gap-3 text-xs text-muted">
-                    <span className="num">
-                      {st.completed}/{st.total} done
-                    </span>
-                    {st.learning > 0 && <span className="num text-cool">{st.learning} learning</span>}
-                    {st.revision > 0 && <span className="num text-heat">{st.revision} to revise</span>}
-                    <ArrowRight size={13} className="ml-auto opacity-0 transition-opacity group-hover:opacity-100" aria-hidden />
+                  <h3 className="relative mt-3 max-w-[85%] text-[19px] font-semibold leading-snug tracking-[-0.01em]">{u.title}</h3>
+                  <div className="relative mt-auto pt-5">
+                    <div className="mb-2 flex items-end justify-between">
+                      <span className="num text-[28px] font-semibold leading-none tabular-nums">
+                        {pct}
+                        <span className="text-sm text-white/50">%</span>
+                      </span>
+                      <span className="num text-xs text-white/55">
+                        {st.completed}/{st.total} topics
+                      </span>
+                    </div>
+                    <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.08]">
+                      <div className="h-full rounded-full bg-gradient-to-r from-[#e0803a] to-[#5fbf86] transition-all duration-700" style={{ width: `${pct}%` }} />
+                    </div>
+                    <div className="mt-3 flex items-center gap-2 text-[11px]">
+                      {st.learning > 0 && <span className="num rounded-full bg-[#5cc2c8]/15 px-2 py-0.5 text-[#7fd0d5]">{st.learning} learning</span>}
+                      {st.revision > 0 && <span className="num rounded-full bg-[#f06c8c]/20 px-2 py-0.5 text-[#f4a0b4]">{st.revision} to revise</span>}
+                      {st.completed === st.total && <span className="num rounded-full bg-[#5fbf86]/20 px-2 py-0.5 text-[#8fdcae]">complete</span>}
+                      <ArrowRight size={15} className="ml-auto -translate-x-1 opacity-0 transition duration-300 group-hover:translate-x-0 group-hover:opacity-100" aria-hidden />
+                    </div>
                   </div>
                 </Link>
               </li>

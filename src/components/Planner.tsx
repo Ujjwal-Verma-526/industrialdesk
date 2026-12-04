@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { CalendarClock, Printer } from 'lucide-react'
+import { BookOpen, CalendarClock, Flag, Moon, Printer, Sparkles, Timer, Utensils } from 'lucide-react'
 import { TOPICS, UNITS, getTopic } from '../content'
 import { DEADLINE, buildPlan, type Segment, type SegmentKind } from '../lib/planner'
 import { useStore } from '../lib/store'
@@ -39,13 +39,21 @@ function defaults(): Saved {
   return { start: toLocalInput(now), sleepFrom: '02:00', sleepTo: '07:00', units: [] }
 }
 
-const KIND_STYLE: Record<SegmentKind, string> = {
-  study: 'border-l-cool bg-surface',
-  practice: 'border-l-heat bg-heat-soft/40',
-  final: 'border-l-ok bg-ok-soft/50',
-  meal: 'border-l-rule-strong bg-sunken text-muted',
-  sleep: 'border-l-rule-strong bg-sunken text-muted',
+const KIND_DOT: Record<SegmentKind, string> = {
+  study: 'bg-[#5cc2c8]',
+  practice: 'bg-[#e0803a]',
+  final: 'bg-[#5fbf86]',
+  meal: 'bg-white/30',
+  sleep: 'bg-white/30',
 }
+const KIND_CARD: Record<SegmentKind, string> = {
+  study: 'border-[#5cc2c8]/25 bg-[#5cc2c8]/[0.07] hover:bg-[#5cc2c8]/[0.12]',
+  practice: 'border-[#e0803a]/40 bg-[#e0803a]/[0.12] hover:bg-[#e0803a]/[0.18]',
+  final: 'border-[#5fbf86]/40 bg-[#5fbf86]/[0.12] hover:bg-[#5fbf86]/[0.18]',
+  meal: '',
+  sleep: '',
+}
+const KIND_ICON = { study: BookOpen, practice: Timer, final: Flag, meal: Utensils, sleep: Moon }
 
 export function Planner() {
   const [form, setForm] = useState<Saved>(defaults)
@@ -78,32 +86,47 @@ export function Planner() {
     byDay.set(k, [...(byDay.get(k) ?? []), s])
   })
 
-  const field = 'rounded-md border border-rule bg-paper px-2.5 py-1.5 text-sm text-ink'
+  const field = 'mt-1.5 block w-full rounded-lg border border-white/10 bg-white/[0.06] px-2 py-2 text-[13px] text-white outline-none transition focus:border-[#e0803a] focus:bg-white/[0.1] [color-scheme:dark]'
+  const dayStudy = (segs: Segment[]) => segs.filter((s) => s.kind === 'study' || s.kind === 'practice' || s.kind === 'final').reduce((a, s) => a + (s.end.getTime() - s.start.getTime()) / 60000, 0)
+  const papersCount = plan?.segments.filter((s) => s.kind === 'practice').length ?? 0
   return (
-    <section id="planner" aria-labelledby="plan-h" className="mb-12 scroll-mt-4 print:mb-0">
-      <div className="mb-4 flex items-baseline justify-between gap-2">
-        <h2 id="plan-h" className="flex items-center gap-2 text-[13px] font-semibold uppercase tracking-[0.1em] text-ink-2">
-          <CalendarClock size={15} aria-hidden /> Study planner · exam 6 Dec, 10:00 AM
+    <section id="planner" aria-labelledby="plan-h" className="relative mb-12 scroll-mt-4 overflow-hidden rounded-2xl border border-white/10 bg-[#0d1517] p-6 text-white shadow-[0_20px_60px_-24px_rgba(0,0,0,0.7)] sm:p-8 print:bg-white print:text-black print:shadow-none">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 opacity-[0.12] print:hidden"
+        style={{
+          backgroundImage: 'linear-gradient(rgba(92,194,200,.6) 1px, transparent 1px), linear-gradient(90deg, rgba(92,194,200,.6) 1px, transparent 1px)',
+          backgroundSize: '28px 28px',
+          maskImage: 'radial-gradient(ellipse at 20% 0%, black, transparent 65%)',
+          WebkitMaskImage: 'radial-gradient(ellipse at 20% 0%, black, transparent 65%)',
+        }}
+      />
+      <div aria-hidden className="pointer-events-none absolute -right-24 -top-24 h-[340px] w-[340px] rounded-full bg-[#5cc2c8]/15 blur-3xl print:hidden" />
+      <div className="relative">
+        <div className="num mb-2 flex items-center gap-2 text-[11px] uppercase tracking-[0.16em] text-[#7fd0d5]">
+          <CalendarClock size={13} aria-hidden /> Study planner · exam 6 Dec, 10:00 AM
+        </div>
+        <h2 id="plan-h" className="text-[28px] font-semibold leading-tight tracking-[-0.02em] sm:text-[36px]">
+          Build yourself a time table.
         </h2>
-        <span className="text-xs text-muted">Plans up to 9:30 AM on 6 Dec, highest-priority topics first.</span>
-      </div>
-      <div className="rounded-xl border border-rule bg-surface p-4">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <label className="text-xs text-muted">
-            Starting now (date and time)
-            <input type="datetime-local" value={form.start} onChange={(e) => update({ start: e.target.value })} className={`${field} mt-1 block w-full`} />
+        <p className="mt-2 max-w-2xl text-sm text-white/60">Tell it when you start and what you have finished. It fills every free hour up to 9:30 AM on 6 Dec, highest-priority topics first.</p>
+
+        <div className="mt-6 grid gap-4 rounded-xl border border-white/10 bg-white/[0.04] p-5 backdrop-blur sm:grid-cols-2 lg:grid-cols-4 print:hidden">
+          <label className="text-[11px] uppercase tracking-[0.12em] text-white/50">
+            Starting (date and time)
+            <input type="datetime-local" value={form.start} onChange={(e) => update({ start: e.target.value })} className={field} />
           </label>
-          <label className="text-xs text-muted">
+          <label className="text-[11px] uppercase tracking-[0.12em] text-white/50">
             Sleep from
-            <input type="time" value={form.sleepFrom} onChange={(e) => update({ sleepFrom: e.target.value })} className={`${field} mt-1 block w-full`} />
+            <input type="time" value={form.sleepFrom} onChange={(e) => update({ sleepFrom: e.target.value })} className={field} />
           </label>
-          <label className="text-xs text-muted">
+          <label className="text-[11px] uppercase tracking-[0.12em] text-white/50">
             Wake up at
-            <input type="time" value={form.sleepTo} onChange={(e) => update({ sleepTo: e.target.value })} className={`${field} mt-1 block w-full`} />
+            <input type="time" value={form.sleepTo} onChange={(e) => update({ sleepTo: e.target.value })} className={field} />
           </label>
-          <div className="text-xs text-muted">
-            Units already completed: <span className="num text-ink">{form.units.length}</span>
-            <div className="mt-1 flex flex-wrap gap-1.5">
+          <div className="text-[11px] uppercase tracking-[0.12em] text-white/50">
+            Units completed · <span className="num text-[#e0a06a]">{form.units.length}</span>
+            <div className="mt-2 flex flex-wrap gap-1.5">
               {UNITS.map((u) => {
                 const on = form.units.includes(u.id)
                 return (
@@ -113,64 +136,97 @@ export function Planner() {
                     aria-pressed={on}
                     onClick={() => toggleUnit(u.id)}
                     title={u.title}
-                    className={`num rounded-md border px-2 py-1 text-xs ${on ? 'border-ok bg-ok-soft text-ok' : 'border-rule text-ink-2 hover:border-rule-strong'}`}
+                    className={`num rounded-md border px-2.5 py-1.5 text-xs normal-case transition ${on ? 'border-[#5fbf86] bg-[#5fbf86]/20 text-[#8fdcae]' : 'border-white/10 text-white/70 hover:border-white/30 hover:text-white'}`}
                   >
-                    U{u.number}
+                    {on ? '✓ ' : ''}U{u.number}
                   </button>
                 )
               })}
             </div>
           </div>
         </div>
-        <div className="mt-4 flex flex-wrap items-center gap-3">
-          <button type="button" onClick={() => setGenerated(true)} className="rounded-lg bg-ink px-4 py-2 text-sm font-medium text-paper hover:opacity-90">
-            {generated ? 'Rebuild timetable' : 'Build my timetable'}
+        <div className="mt-4 flex flex-wrap items-center gap-3 print:hidden">
+          <button
+            type="button"
+            onClick={() => setGenerated(true)}
+            className="inline-flex items-center gap-2 rounded-lg bg-[#e0803a] px-5 py-2.5 text-sm font-semibold text-[#1a0f06] shadow-[0_8px_24px_-8px_rgba(224,128,58,0.8)] transition hover:-translate-y-0.5 hover:brightness-110"
+          >
+            <Sparkles size={15} aria-hidden /> {generated ? 'Rebuild timetable' : 'Build my timetable'}
           </button>
           {generated && (
-            <button type="button" onClick={() => window.print()} className="inline-flex items-center gap-1.5 rounded-lg border border-rule px-3 py-2 text-sm text-ink-2 hover:border-rule-strong">
+            <button type="button" onClick={() => window.print()} className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.07] px-3.5 py-2.5 text-sm text-white transition hover:bg-white/[0.13]">
               <Printer size={14} aria-hidden /> Print
             </button>
           )}
-          <span className="text-xs text-muted">Topics you mark Completed are also left out. Lunch 1:00 PM and dinner 8:00 PM are blocked for 45 min.</span>
+          <span className="text-xs text-white/45">Topics you mark Completed are left out too. Lunch 1:00 PM and dinner 8:00 PM are blocked for 45 min.</span>
         </div>
 
-        {plan?.error && <p className="mt-4 text-sm text-heat">{plan.error}</p>}
+        {plan?.error && <p className="mt-5 text-sm text-[#f4a0b4]">{plan.error}</p>}
         {plan && !plan.error && (
-          <div className="mt-5">
-            <p className="mb-4 text-sm text-ink-2">
-              <span className="num text-ink">{fmtDur(plan.freeMinutes)}</span> of free time before the deadline.{' '}
-              <span className="num text-ink">{plan.covered.length}</span> topics scheduled
-              {plan.skipped.length > 0 && (
-                <>
-                  ; <span className="num text-ink">{plan.skipped.length}</span> lowest-priority topics did not fit (skim their key points):{' '}
-                  {plan.skipped.map((id) => getTopic(id)?.title).join(' · ')}
-                </>
-              )}
-              . Take 10 minutes off after every 50 of study.
-            </p>
-            <div className="space-y-5">
+          <div className="mt-7">
+            <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+              {[
+                { v: fmtDur(plan.freeMinutes), l: 'free before 9:30 AM' },
+                { v: String(plan.covered.length), l: 'topics scheduled' },
+                { v: String(papersCount), l: 'timed papers' },
+                { v: String(plan.skipped.length), l: 'did not fit' },
+              ].map((c) => (
+                <div key={c.l} className="rounded-xl border border-white/10 bg-white/[0.05] px-4 py-3">
+                  <div className="num text-2xl font-semibold tabular-nums text-white">{c.v}</div>
+                  <div className="text-[11px] uppercase tracking-[0.12em] text-white/45">{c.l}</div>
+                </div>
+              ))}
+            </div>
+            {plan.skipped.length > 0 && (
+              <p className="mb-6 rounded-lg border border-[#e0a548]/30 bg-[#e0a548]/10 px-4 py-3 text-xs leading-relaxed text-[#f0cf90]">
+                Lowest priority and did not fit, so skim their key points: {plan.skipped.map((id) => getTopic(id)?.title).join(' · ')}.
+              </p>
+            )}
+            <div className="space-y-8">
               {[...byDay.entries()].map(([day, segs]) => (
                 <div key={day}>
-                  <h3 className="mb-2 text-sm font-semibold text-ink">{day}</h3>
-                  <ul className="space-y-1.5">
+                  <div className="mb-3 flex items-baseline justify-between border-b border-white/10 pb-2">
+                    <h3 className="text-base font-semibold text-white">{day}</h3>
+                    <span className="num text-xs text-[#7fd0d5]">{fmtDur(Math.round(dayStudy(segs)))} of study</span>
+                  </div>
+                  <ul className="relative ml-[7px] space-y-2 border-l border-white/10 pl-5">
                     {segs.map((s, i) => {
                       const mins = Math.round((s.end.getTime() - s.start.getTime()) / 60000)
+                      const quiet = s.kind === 'meal' || s.kind === 'sleep'
+                      const Icon = KIND_ICON[s.kind]
                       return (
-                        <li key={i} className={`grid grid-cols-[150px_1fr_auto] items-center gap-3 rounded-md border border-rule border-l-4 px-3 py-2 text-sm ${KIND_STYLE[s.kind]}`}>
-                          <span className="num text-xs text-ink-2">
-                            {hhmm(s.start)} – {hhmm(s.end)}
-                          </span>
-                          <span className="min-w-0">
-                            {s.topicId ? (
-                              <Link to={`/topic/${s.topicId}`} className="text-ink hover:underline">
-                                {s.label}
-                              </Link>
-                            ) : (
-                              <span className={s.kind === 'meal' || s.kind === 'sleep' ? '' : 'font-medium text-ink'}>{s.label}</span>
-                            )}
-                            {s.note && <span className="block text-xs text-muted">{s.note}</span>}
-                          </span>
-                          <span className="num text-xs text-muted">{fmtDur(mins)}</span>
+                        <li key={i} className="relative">
+                          <span className={`absolute -left-[27px] top-3.5 h-2.5 w-2.5 rounded-full ring-4 ring-[#0d1517] ${KIND_DOT[s.kind]}`} />
+                          {quiet ? (
+                            <div className="flex items-center gap-3 px-1 py-1 text-xs text-white/40">
+                              <Icon size={13} aria-hidden />
+                              <span className="num w-[150px] shrink-0">
+                                {hhmm(s.start)} – {hhmm(s.end)}
+                              </span>
+                              <span>{s.label}</span>
+                              <span className="num ml-auto">{fmtDur(mins)}</span>
+                            </div>
+                          ) : (
+                            <div className={`rounded-lg border px-4 py-3 transition hover:translate-x-0.5 ${KIND_CARD[s.kind]}`}>
+                              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                                <span className="num shrink-0 text-xs text-white/60">
+                                  {hhmm(s.start)} – {hhmm(s.end)}
+                                </span>
+                                {s.topicId ? (
+                                  <Link to={`/topic/${s.topicId}`} className="min-w-0 flex-1 text-[14px] font-medium text-white hover:underline">
+                                    {s.label}
+                                  </Link>
+                                ) : (
+                                  <span className="min-w-0 flex-1 text-[14px] font-semibold text-white">{s.label}</span>
+                                )}
+                                <span className="num rounded-full bg-white/10 px-2 py-0.5 text-[11px] text-white/70">{fmtDur(mins)}</span>
+                              </div>
+                              <div className="mt-2 h-1 overflow-hidden rounded-full bg-white/[0.08]">
+                                <div className={`h-full rounded-full ${KIND_DOT[s.kind]}`} style={{ width: `${Math.min(100, (mins / 180) * 100)}%` }} />
+                              </div>
+                              {s.note && <div className="mt-1.5 text-xs text-white/50">{s.note}</div>}
+                            </div>
+                          )}
                         </li>
                       )
                     })}

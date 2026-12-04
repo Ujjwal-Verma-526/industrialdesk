@@ -1,11 +1,48 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, FileText, Repeat, Star, Target } from 'lucide-react'
+import { ArrowRight, CalendarClock, FileText, ListOrdered, Map as MapIcon, Repeat, Star, Target } from 'lucide-react'
 import { FLASHCARDS, QUESTIONS, TOPICS, TOTAL_HOURS, UNITS, getTopic, topicsOfUnit } from '../content'
 import { PAPERS, paperScore } from '../content/papers'
 import { OFFICIAL, shortLabel, topicFrequencies } from '../content/papers/analysis'
 import { isCardDue, isWeak, useStore, type TopicStatus } from '../lib/store'
 import { Planner } from '../components/Planner'
-import { FlowGlyph, STATUS_META, StatusGlyph } from '../components/ui'
+import { FlowGlyph, LOOP, STATUS_META, StatusGlyph } from '../components/ui'
+
+const EXAM = new Date(2026, 11, 6, 10, 0)
+
+function useNow(): number {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(id)
+  }, [])
+  return now
+}
+
+function Countdown() {
+  const now = useNow()
+  const ms = Math.max(0, EXAM.getTime() - now)
+  const parts = [
+    { v: Math.floor(ms / 86_400_000), l: 'days' },
+    { v: Math.floor(ms / 3_600_000) % 24, l: 'hours' },
+    { v: Math.floor(ms / 60_000) % 60, l: 'min' },
+    { v: Math.floor(ms / 1000) % 60, l: 'sec' },
+  ]
+  return (
+    <div role="timer" aria-label="Time until the ME207 exam" className="flex gap-2">
+      {parts.map((p) => (
+        <div key={p.l} className="w-[62px] rounded-lg border border-white/10 bg-white/[0.06] px-2 py-2 text-center backdrop-blur">
+          <div className="num text-2xl font-semibold tabular-nums text-white">{String(p.v).padStart(2, '0')}</div>
+          <div className="text-[10px] uppercase tracking-[0.14em] text-white/50">{p.l}</div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function jumpTo(id: string) {
+  document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
 
 function unitStats(unitId: string, statuses: Record<string, { status: TopicStatus } | undefined>) {
   const ts = topicsOfUnit(unitId)
@@ -30,7 +67,7 @@ function PriorityPanel({ statuses }: { statuses: Record<string, { status: TopicS
   const never = freq.filter((f) => f.papers === 0)
   const tier = (n: number) => (n === papers.length ? { label: 'Both papers', cls: 'bg-heat-soft text-heat' } : { label: `${n} of ${papers.length}`, cls: 'bg-cool-soft text-cool' })
   return (
-    <section aria-labelledby="prio-h" className="mb-12">
+    <section id="priority" aria-labelledby="prio-h" className="mb-12 scroll-mt-4">
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="prio-h" className="text-[13px] font-semibold uppercase tracking-[0.1em] text-ink-2">
           Exam priority · what came in the {papers.length} official papers
@@ -117,55 +154,81 @@ export function Dashboard() {
 
   return (
     <div>
-      <section className="mb-10 grid gap-8 border-b border-rule pb-10 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
-        <div>
-          <div className="num mb-3 text-[11px] uppercase tracking-[0.14em] text-muted">ME207 Industrial Engineering · {UNITS.length - 1} syllabus units + 1 extra · {TOTAL_HOURS} hours</div>
-          <h1 className="max-w-2xl text-[32px] font-semibold leading-[1.1] tracking-[-0.02em] text-ink sm:text-[40px]">
-            {done === TOPICS.length ? 'Every unit covered.' : started === 0 ? 'Start with Unit 1, productivity.' : 'Pick up where you left off.'}
-          </h1>
-          <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-ink-2">
-            Each topic below is mapped to your syllabus and to Kumar’s chapter and page. Anything the book does not cover is written in and labelled
-            supplementary. The Papers section has the real November 2024 and Nov/Dec 2025 papers with model answers written to the marks.
-          </p>
-          <div className="mt-6 flex flex-wrap gap-2">
-            {recent[0] ? (
-              <Link to={`/topic/${recent[0].id}`} className="inline-flex items-center gap-2 rounded-lg bg-ink px-4 py-2.5 text-sm font-medium text-paper hover:opacity-90">
-                Continue: {recent[0].title} <ArrowRight size={15} aria-hidden />
-              </Link>
-            ) : (
-              nextUp && (
-                <Link to={`/topic/${nextUp.id}`} className="inline-flex items-center gap-2 rounded-lg bg-ink px-4 py-2.5 text-sm font-medium text-paper hover:opacity-90">
-                  Begin: {nextUp.title} <ArrowRight size={15} aria-hidden />
-                </Link>
-              )
-            )}
-            <Link to="/syllabus" className="inline-flex items-center gap-2 rounded-lg border border-rule bg-surface px-4 py-2.5 text-sm font-medium text-ink hover:border-rule-strong">
-              Open the syllabus map
-            </Link>
-          </div>
-        </div>
+      <section className="relative mb-8 overflow-hidden rounded-2xl border border-white/10 bg-[#0d1517] p-6 text-white shadow-[0_20px_60px_-20px_rgba(0,0,0,0.6)] sm:p-9">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 opacity-[0.16]"
+          style={{
+            backgroundImage: 'linear-gradient(rgba(92,194,200,.55) 1px, transparent 1px), linear-gradient(90deg, rgba(92,194,200,.55) 1px, transparent 1px)',
+            backgroundSize: '28px 28px',
+            maskImage: 'radial-gradient(ellipse at 80% 40%, black, transparent 70%)',
+            WebkitMaskImage: 'radial-gradient(ellipse at 80% 40%, black, transparent 70%)',
+          }}
+        />
+        <div aria-hidden className="pointer-events-none absolute -right-24 -top-24 h-[420px] w-[420px] rounded-full bg-[#e0803a]/20 blur-3xl" />
+        <svg aria-hidden viewBox="0 0 24 24" className="gear-spin pointer-events-none absolute -right-16 top-1/2 h-[380px] w-[380px] -translate-y-1/2 opacity-[0.13]">
+          <path d={LOOP} fill="none" stroke="#e0803a" strokeWidth={0.5} strokeLinejoin="round" />
+          <circle cx={12} cy={12} r={3.2} fill="none" stroke="#e0803a" strokeWidth={0.5} />
+        </svg>
+        <svg aria-hidden viewBox="0 0 24 24" className="gear-spin-rev pointer-events-none absolute right-[260px] top-[-60px] hidden h-[200px] w-[200px] opacity-[0.1] md:block">
+          <path d={LOOP} fill="none" stroke="#5cc2c8" strokeWidth={0.6} strokeLinejoin="round" />
+        </svg>
 
-        <div className="flex items-center gap-5">
-          <div className="relative">
-            <FlowGlyph progress={done / TOPICS.length} tone="ok" size={112} animate />
+        <div className="relative grid gap-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
+          <div>
+            <div className="num mb-3 flex items-center gap-2 text-[11px] uppercase tracking-[0.16em] text-[#e0a06a]">
+              <span className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-[#e0803a]" />
+              ME207 Industrial Engineering · {UNITS.length - 1} units + 1 extra · {TOTAL_HOURS} h
+            </div>
+            <h1 className="max-w-2xl text-[34px] font-semibold leading-[1.05] tracking-[-0.03em] sm:text-[48px]">
+              {done === TOPICS.length ? 'Every unit covered.' : started === 0 ? 'Start with Unit 1, productivity.' : 'Pick up where you left off.'}
+            </h1>
+            <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-white/65">
+              Every topic is mapped to your syllabus and to Kumar’s chapter and page. The Papers section has the real 2024 and 2025 papers with model answers written to the marks.
+            </p>
+            <div className="mt-6 flex flex-wrap gap-2">
+              {(recent[0] ?? nextUp) && (
+                <Link
+                  to={`/topic/${(recent[0] ?? nextUp)!.id}`}
+                  className="inline-flex items-center gap-2 rounded-lg bg-[#e0803a] px-4 py-2.5 text-sm font-semibold text-[#1a0f06] shadow-[0_8px_24px_-8px_rgba(224,128,58,0.8)] transition hover:-translate-y-0.5 hover:brightness-110"
+                >
+                  {recent[0] ? 'Continue' : 'Begin'}: {(recent[0] ?? nextUp)!.title} <ArrowRight size={15} aria-hidden />
+                </Link>
+              )}
+              <button type="button" onClick={() => jumpTo('planner')} className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-white/[0.07] px-4 py-2.5 text-sm font-medium text-white transition hover:-translate-y-0.5 hover:bg-white/[0.13]">
+                <CalendarClock size={15} aria-hidden /> Timetable
+              </button>
+              <button type="button" onClick={() => jumpTo('priority')} className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-white/[0.07] px-4 py-2.5 text-sm font-medium text-white transition hover:-translate-y-0.5 hover:bg-white/[0.13]">
+                <ListOrdered size={15} aria-hidden /> Priority
+              </button>
+              <Link to="/syllabus" className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-white/[0.07] px-4 py-2.5 text-sm font-medium text-white transition hover:-translate-y-0.5 hover:bg-white/[0.13]">
+                <MapIcon size={15} aria-hidden /> Syllabus map
+              </Link>
+            </div>
           </div>
-          <dl className="space-y-1.5 text-sm">
-            <div className="flex items-baseline gap-2">
-              <dt className="num w-14 text-right text-xl font-semibold text-ink">
-                {done}/{TOPICS.length}
-              </dt>
-              <dd className="text-muted">topics completed</dd>
-            </div>
-            <div className="flex items-baseline gap-2">
-              <dt className="num w-14 text-right text-xl font-semibold text-ink">{attempted}</dt>
-              <dd className="text-muted">of {QUESTIONS.length} questions tried</dd>
-            </div>
-            <div className="flex items-baseline gap-2">
-              <dt className="num w-14 text-right text-xl font-semibold text-heat">{dueCards}</dt>
-              <dd className="text-muted">flashcards due</dd>
-            </div>
-          </dl>
+          <div className="lg:text-right">
+            <div className="num mb-2 text-[11px] uppercase tracking-[0.16em] text-white/50">Exam in · 6 Dec, 10:00 AM</div>
+            <Countdown />
+          </div>
         </div>
+      </section>
+
+      <section aria-label="Progress" className="mb-10 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {[
+          { label: 'Topics completed', value: `${done}/${TOPICS.length}`, sub: `${TOPICS.length - done} to go`, tone: 'text-ok', glyph: true },
+          { label: 'Questions tried', value: `${attempted}`, sub: `of ${QUESTIONS.length}`, tone: 'text-cool' },
+          { label: 'Flashcards due', value: `${dueCards}`, sub: 'review today', tone: 'text-heat' },
+          { label: 'Paper topics done', value: `${highlightedDone}/${highlighted.length}`, sub: 'asked in 2024 or 2025', tone: 'text-warn' },
+        ].map((c) => (
+          <div key={c.label} className="group relative overflow-hidden rounded-xl border border-rule bg-surface p-4 shadow-[var(--shadow)] transition hover:-translate-y-0.5 hover:border-rule-strong">
+            <div className="text-[11px] uppercase tracking-[0.12em] text-muted">{c.label}</div>
+            <div className="mt-1 flex items-center gap-3">
+              <span className={`num text-3xl font-semibold tabular-nums ${c.tone}`}>{c.value}</span>
+              {c.glyph && <FlowGlyph progress={done / TOPICS.length} tone="ok" size={30} animate />}
+            </div>
+            <div className="mt-0.5 text-xs text-muted">{c.sub}</div>
+          </div>
+        ))}
       </section>
 
       <section aria-labelledby="units-h" className="mb-12">
@@ -178,7 +241,7 @@ export function Dashboard() {
             const hl = topicsOfUnit(u.id).some((t) => t.highlighted)
             return (
               <li key={u.id} className="bg-surface">
-                <Link to={`/syllabus#${u.id}`} className="group flex h-full flex-col gap-3 p-5 hover:bg-paper">
+                <Link to={`/syllabus#${u.id}`} className="group flex h-full flex-col gap-3 p-5 transition-colors hover:bg-paper">
                   <div className="flex items-start justify-between gap-3">
                     <span className="num text-[11px] text-muted">
                       UNIT {u.number} · {u.hours} h
@@ -192,6 +255,9 @@ export function Dashboard() {
                   <div className="flex items-center gap-3">
                     <FlowGlyph progress={st.completed / st.total} tone="ok" size={34} />
                     <h3 className="text-[16px] font-semibold leading-snug text-ink">{u.title}</h3>
+                  </div>
+                  <div className="h-1 overflow-hidden rounded-full bg-sunken">
+                    <div className="h-full rounded-full bg-ok transition-all duration-700" style={{ width: `${(st.completed / st.total) * 100}%` }} />
                   </div>
                   <div className="mt-auto flex items-center gap-3 text-xs text-muted">
                     <span className="num">

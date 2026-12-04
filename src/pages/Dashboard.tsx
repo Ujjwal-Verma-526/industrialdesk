@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { ArrowRight, FileText, Repeat, Star, Target } from 'lucide-react'
 import { FLASHCARDS, QUESTIONS, TOPICS, TOTAL_HOURS, UNITS, getTopic, topicsOfUnit } from '../content'
 import { PAPERS, paperScore } from '../content/papers'
+import { OFFICIAL, shortLabel, topicFrequencies } from '../content/papers/analysis'
 import { isCardDue, isWeak, useStore, type TopicStatus } from '../lib/store'
 import { FlowGlyph, STATUS_META, StatusGlyph } from '../components/ui'
 
@@ -9,6 +10,88 @@ function unitStats(unitId: string, statuses: Record<string, { status: TopicStatu
   const ts = topicsOfUnit(unitId)
   const by = (st: TopicStatus) => ts.filter((t) => (statuses[t.id]?.status ?? 'not-started') === st).length
   return { total: ts.length, completed: by('completed'), learning: by('learning'), revision: by('revision') }
+}
+
+/** Exam priority: how often each unit and topic appeared in the official papers, and how many marks it carried. */
+function PriorityPanel({ statuses }: { statuses: Record<string, { status: TopicStatus } | undefined> }) {
+  const freq = topicFrequencies()
+  const papers = OFFICIAL
+  const unitRows = UNITS.map((u) => {
+    const fs = freq.filter((f) => f.unitId === u.id)
+    const marks = papers.map((p) => fs.reduce((a, f) => a + (f.marksByPaper[p.id] ?? 0), 0))
+    const topicsHit = fs.filter((f) => f.papers > 0).length
+    return { u, marks, topicsHit, topics: fs.length, total: marks.reduce((a, b) => a + b, 0) }
+  })
+  const maxMark = Math.max(1, ...unitRows.flatMap((r) => r.marks))
+  const ranked = freq
+    .filter((f) => f.papers > 0)
+    .sort((a, b) => b.papers - a.papers || b.totalMarks - a.totalMarks)
+  const never = freq.filter((f) => f.papers === 0)
+  const tier = (n: number) => (n === papers.length ? { label: 'Both papers', cls: 'bg-heat-soft text-heat' } : { label: `${n} of ${papers.length}`, cls: 'bg-cool-soft text-cool' })
+  return (
+    <section aria-labelledby="prio-h" className="mb-12">
+      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="prio-h" className="text-[13px] font-semibold uppercase tracking-[0.1em] text-ink-2">
+          Exam priority · what came in the {papers.length} official papers
+        </h2>
+        <span className="text-xs text-muted">Marks are those printed on the parts, before the choice of questions.</span>
+      </div>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+        <div className="rounded-xl border border-rule bg-surface p-4">
+          <div className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted">
+            {papers.map((p, i) => (
+              <span key={p.id} className="inline-flex items-center gap-1.5">
+                <span className={`inline-block h-2 w-3 rounded-sm ${i === 0 ? 'bg-cool' : 'bg-heat'}`} />
+                {shortLabel(p)}
+              </span>
+            ))}
+          </div>
+          <ul className="space-y-3">
+            {unitRows.map((r) => (
+              <li key={r.u.id}>
+                <div className="mb-1 flex items-baseline justify-between gap-2 text-[13px]">
+                  <span className="truncate text-ink">
+                    <span className="num text-muted">U{r.u.id.slice(1)}</span> {r.u.title}
+                  </span>
+                  <span className="num shrink-0 text-[11px] text-muted">
+                    {r.topicsHit}/{r.topics} topics asked
+                  </span>
+                </div>
+                {papers.map((p, i) => (
+                  <div key={p.id} className="flex items-center gap-2">
+                    <div className="h-2 flex-1 overflow-hidden rounded-sm bg-sunken">
+                      <div className={`h-full ${i === 0 ? 'bg-cool' : 'bg-heat'}`} style={{ width: `${(r.marks[i] / maxMark) * 100}%` }} />
+                    </div>
+                    <span className="num w-9 shrink-0 text-right text-[11px] text-ink-2">{r.marks[i] ? Math.round(r.marks[i] * 10) / 10 : '0'}</span>
+                  </div>
+                ))}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="rounded-xl border border-rule bg-surface">
+          <ol className="max-h-[430px] divide-y divide-rule overflow-y-auto">
+            {ranked.map((f) => {
+              const t = tier(f.papers)
+              return (
+                <li key={f.topicId}>
+                  <Link to={`/topic/${f.topicId}`} className="flex items-center gap-3 px-4 py-2 hover:bg-paper">
+                    <StatusGlyph status={statuses[f.topicId]?.status ?? 'not-started'} size={15} />
+                    <span className="min-w-0 flex-1 truncate text-[13.5px] text-ink">{f.title}</span>
+                    <span className={`num shrink-0 rounded px-1.5 py-0.5 text-[10.5px] font-medium ${t.cls}`}>{t.label}</span>
+                    <span className="num w-[68px] shrink-0 whitespace-nowrap text-right text-[11px] text-muted">{Math.round(f.totalMarks * 10) / 10} marks</span>
+                  </Link>
+                </li>
+              )
+            })}
+          </ol>
+          <p className="border-t border-rule px-4 py-2.5 text-xs text-muted">
+            Never asked in either paper ({never.length}): {never.map((f) => f.title).join(' · ')}. Not asked yet is not the same as safe: the syllabus lists them.
+          </p>
+        </div>
+      </div>
+    </section>
+  )
 }
 
 export function Dashboard() {
@@ -123,6 +206,8 @@ export function Dashboard() {
           })}
         </ol>
       </section>
+
+      <PriorityPanel statuses={s.topics} />
 
       <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <section aria-labelledby="hl-h">

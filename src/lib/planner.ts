@@ -136,25 +136,46 @@ export function buildPlan(input: PlanInput): Plan {
   pool = pool.filter((iv) => minutesBetween(iv.start, iv.end) >= 10)
   const contentCap = pool.reduce((sum, iv) => sum + minutesBetween(iv.start, iv.end), 0)
 
-  const tasks: Task[] = []
-  const covered: Plan['covered'] = []
-  const skipped: string[] = []
-  let used = 0
-  for (const t of ordered) {
+  /* every remaining topic gets a slot: ideal lengths first, then shrunk (never below 15 min) to fit the free time */
+  const MIN_SLOT = 15
+  const ideal = ordered.map((t) => {
     const unit = UNITS.find((u) => u.id === t.unitId)
     const base = unit && unit.hours > 0 ? (unit.hours * 60) / Math.max(1, topicsOfUnit(t.unitId).length) : 45
     const f = freq.get(t.id)
     const mult = (f?.papers ?? 0) >= total ? 1.25 : (f?.papers ?? 0) > 0 ? 1 : 0.7
-    let want = Math.round(Math.min(75, Math.max(30, base * 0.6 * mult)) / 5) * 5
-    const left = contentCap - used
-    if (left < 25) {
-      skipped.push(t.id)
+    return { t, f, minutes: Math.round(Math.min(75, Math.max(30, base * 0.6 * mult)) / 5) * 5 }
+  })
+  const idealTotal = ideal.reduce((a, x) => a + x.minutes, 0)
+  const factor = idealTotal > contentCap ? contentCap / idealTotal : 1
+  const sized = ideal.map((x) => ({ ...x, minutes: factor < 1 ? Math.max(MIN_SLOT, Math.floor((x.minutes * factor) / 5) * 5) : x.minutes }))
+  // the 15-minute floor can push the total back over: trim the longest slots of the least important topics first
+  let over = sized.reduce((a, x) => a + x.minutes, 0) - contentCap
+  for (let i = sized.length - 1; i >= 0 && over > 0; i--) {
+    const cut = Math.min(over, sized[i].minutes - MIN_SLOT)
+    if (cut > 0) {
+      sized[i] = { ...sized[i], minutes: sized[i].minutes - cut }
+      over -= cut
+    }
+  }
+  // only if even 15 minutes each cannot fit are the very last topics skipped
+  const tasks: Task[] = []
+  const covered: Plan['covered'] = []
+  const skipped: string[] = []
+  let used = 0
+  for (const x of sized) {
+    if (used + x.minutes > contentCap) {
+      skipped.push(x.t.id)
       continue
     }
-    want = Math.min(want, left)
-    used += want
-    covered.push({ topicId: t.id, minutes: want })
-    tasks.push({ kind: 'study', label: t.title, minutes: want, topicId: t.id, note: describeTier(f?.papers ?? 0, f?.totalMarks ?? 0, total) })
+    used += x.minutes
+    covered.push({ topicId: x.t.id, minutes: x.minutes })
+    tasks.push({
+      kind: 'study',
+      label: x.t.title,
+      minutes: x.minutes,
+      topicId: x.t.id,
+      note: describeTier(x.f?.papers ?? 0, x.f?.totalMarks ?? 0, total) + (x.minutes < 30 ? ' · quick skim' : ''),
+    })
   }
 
   /* ---- lay the content topics into the remaining free time, in priority order ---- */

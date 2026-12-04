@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Calculator, MousePointer2, PenLine, Shapes } from 'lucide-react'
+import { BookOpen, Calculator, MousePointer2, PenLine, Shapes } from 'lucide-react'
 import { DIAGRAMS, KIND_LABEL } from './registry'
 import type { DiagramMeta } from '../content/types'
 
@@ -8,6 +8,7 @@ const KIND_ICON: Record<DiagramMeta['kind'], typeof Calculator> = {
   recreated: Shapes,
   qualitative: PenLine,
   interactive: MousePointer2,
+  book: BookOpen,
 }
 
 /** Caption text with the same light markup as diagram labels: "V_r1" → V with subscript r1, "H^{3/2}" → superscript. */

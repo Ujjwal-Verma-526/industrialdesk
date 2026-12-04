@@ -163,7 +163,7 @@ export interface Formula {
   ref?: BookRef
 }
 
-export type DiagramKind = 'computed' | 'recreated' | 'qualitative' | 'interactive'
+export type DiagramKind = 'computed' | 'recreated' | 'qualitative' | 'interactive' | 'book'
 
 export interface DiagramMeta {
   id: string

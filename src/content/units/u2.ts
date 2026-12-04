@@ -112,7 +112,15 @@ Method study **reduces the work content** of a job; work measurement **reduces i
 | **String diagram** | Pins for workstations, string for movement paths | No symbols; multi-colour strings for multiple products |
 | **Travel chart** | Square table of moves from station to station (from–to) | Quantitative; basis for block layout in plant layout |
 
-A-type charts show events in order irrespective of time; B-type charts show them on a time scale.`,
+A-type charts show events in order irrespective of time; B-type charts show them on a time scale.
+
+![Symbols used in method study: operation, inspection, transport, delay, storage (Kumar Fig. 11-2).](diagram:method-symbols)
+
+![Operation process chart (Kumar Fig. 11-3).](diagram:opc)
+
+![Flow process chart (Kumar Fig. 11-4).](diagram:fpc)
+
+![Man-machine process chart (Kumar Fig. 11-7).](diagram:man-machine)`,
       },
     ],
     keyPoints: [
@@ -152,7 +160,11 @@ A-type charts show events in order irrespective of time; B-type charts show them
 **Therbligs (17)**: Search (Sh), Select (St), Grasp (G), Transport empty (TE), Transport loaded (TL), Hold (H), Release load (RL), Position (P), Pre-position (PP), Inspect (I), Assemble (A), Disassemble (DA), Use (U), Unavoidable delay (UD), Avoidable delay (AD), Plan (Pn), Rest (R).
 
 > [!NOTE]
-> Effective therbligs advance the work (grasp, transport, use, assemble). Ineffective ones (search, select, hold, plan, avoidable delay) are targets for removal.`,
+> Effective therbligs advance the work (grasp, transport, use, assemble). Ineffective ones (search, select, hold, plan, avoidable delay) are targets for removal.
+
+![SIMO chart: left-hand and right-hand therbligs against time (Kumar Fig. 11-8).](diagram:simo)
+
+![Standard symbols and colours for the therbligs (Kumar Fig. 11-12).](diagram:therbligs)`,
       },
       {
         id: 'memo',

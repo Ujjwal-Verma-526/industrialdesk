@@ -101,7 +101,7 @@ export function Dashboard() {
                     </span>
                     {hl && (
                       <span className="flex items-center gap-1 text-[11px] text-warn">
-                        <Star size={11} fill="currentColor" aria-hidden /> in 2024 paper
+                        <Star size={11} fill="currentColor" aria-hidden /> in past papers
                       </span>
                     )}
                   </div>

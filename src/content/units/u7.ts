@@ -44,7 +44,11 @@ export const topics: Topic[] = [
 $$X^* = \frac{\sum V_iX_i}{\sum V_i},\qquad Y^* = \frac{\sum V_iY_i}{\sum V_i}$$
 It ignores the real road network, and treats transport cost as proportional to distance and volume.
 
-**Cost–volume (break-even) analysis**: each site has fixed and variable cost; the cheapest site changes with volume. Plot total cost lines and read off the best site for the planned volume.`,
+**Cost–volume (break-even) analysis**: each site has fixed and variable cost; the cheapest site changes with volume. Plot total cost lines and read off the best site for the planned volume.
+
+![Centroid method: markets A to E on coordinate axes with the new facility at their demand-weighted centre (Kumar Fig. 2-1).](diagram:centroid)
+
+![Break-even analysis of four locations: total cost against volume; the cheapest site changes with volume (Kumar Fig. 2-3).](diagram:breakeven)`,
       },
     ],
     keyPoints: [
@@ -84,7 +88,13 @@ It ignores the real road network, and treats transport cost as proportional to d
 | **Advantages** | Low handling time and cost, easy automation, short manufacturing time, simple PPC | Flexible, lower investment (no duplication), varied work | Less handling, set-up and WIP; control reduced; better expertise | Less movement of the work, less damage |
 | **Limitations** | Inflexible, special machines and duplication, a breakdown stops the line, boredom | Backtracking and long moves, waiting, complex PPC, higher wages, low productivity | Less shop flexibility and utilisation, unbalanced load | Needs skilled workers, equipment movement, complex coordination |
 
-**When appropriate**: product layout for high-volume standard products (refinery, car line, bottling); process layout for low-volume, high-variety jobs (machine shop, hospital); group layout for medium volume mixes (engine components); fixed-position for very large products.`,
+**When appropriate**: product layout for high-volume standard products (refinery, car line, bottling); process layout for low-volume, high-variety jobs (machine shop, hospital); group layout for medium volume mixes (engine components); fixed-position for very large products.
+
+![Product layout: machines in the sequence of operations (Kumar Fig. 2-4).](diagram:layout-product)
+
+![Process layout: machines grouped by function, with a zig-zag material flow (Kumar Fig. 2-5).](diagram:layout-process)
+
+![Group layout: four machine cells, each arranged like a small product line (Kumar Fig. 2-6).](diagram:layout-group)`,
       },
     ],
     keyPoints: [
@@ -189,7 +199,9 @@ It ignores the real road network, and treats transport cost as proportional to d
 $$TC = \frac{D}{Q}S + \frac{Q}{2}H$$
 with ordering cost $S$ per order and holding cost $H$ per unit per year (purchase cost $DC$ is added if wanted). The minimum is where **ordering cost = holding cost**:
 $$Q^* = \sqrt{\frac{2DS}{H}},\qquad N = \frac{D}{Q^*},\qquad TC_{min} = \sqrt{2DSH}$$
-Time between orders $= Q^*/D$. **Reorder point** $= d\times L$ (daily demand × lead time) for constant demand.`,
+Time between orders $= Q^*/D$. **Reorder point** $= d\times L$ (daily demand × lead time) for constant demand.
+
+![Total inventory cost against order quantity: carrying cost rises, ordering cost falls, the total is least where they cross (Kumar Fig. 6-4).](diagram:eoq-curve)`,
       },
       {
         id: 'systems',
@@ -220,7 +232,9 @@ Time between orders $= Q^*/D$. **Reorder point** $= d\times L$ (daily demand × 
 
 **Steps**: calculate annual value for each item → rank in descending order → compute cumulative percentage of value and of items → cut into A, B, C.
 
-Other classifications in Kumar: **VED** (vital, essential, desirable by criticality), **FSN** (fast, slow, non-moving by consumption), **SDE** (scarce, difficult, easy by availability).`,
+Other classifications in Kumar: **VED** (vital, essential, desirable by criticality), **FSN** (fast, slow, non-moving by consumption), **SDE** (scarce, difficult, easy by availability).
+
+![ABC analysis: cumulative percentage of rupee value against percentage of items (Kumar Fig. 6-1).](diagram:abc)`,
       },
     ],
     keyPoints: [
@@ -263,7 +277,9 @@ Other classifications in Kumar: **VED** (vital, essential, desirable by critical
 6. **Prototype, testing and evaluation**; redesign.
 7. **Process planning and production**; **launch** and feedback.
 
-**Concurrent engineering** runs design, manufacturing and marketing in parallel with a cross-functional team to shorten time to market. **Design considerations**: standardisation, reliability, maintainability, cost, safety, aesthetics and ergonomics.`,
+**Concurrent engineering** runs design, manufacturing and marketing in parallel with a cross-functional team to shorten time to market. **Design considerations**: standardisation, reliability, maintainability, cost, safety, aesthetics and ergonomics.
+
+![The engineering design process, with feedback loops (Kumar Fig. 7-1).](diagram:design-process)`,
       },
       {
         id: 'plc',
@@ -278,7 +294,9 @@ Other classifications in Kumar: **VED** (vital, essential, desirable by critical
 | **Maturity** | Sales peak and level, profit peaks | Defend share, differentiate, cut cost, modify the product, find new markets and uses |
 | **Decline** | Sales and profit fall | Cut cost, harvest, reduce range, replace or withdraw the product |
 
-**Example**: a smartphone model: introduction (launch at premium price with heavy advertising), growth (rapid sales as reviews spread, more retailers), maturity (many competitors, price cuts, new colours), decline (newer model released, discounts, discontinued). Other examples: the film camera (decline), electric vehicles (growth), the ballpoint pen (maturity).`,
+**Example**: a smartphone model: introduction (launch at premium price with heavy advertising), growth (rapid sales as reviews spread, more retailers), maturity (many competitors, price cuts, new colours), decline (newer model released, discounts, discontinued). Other examples: the film camera (decline), electric vehicles (growth), the ballpoint pen (maturity).
+
+![Product life cycle: development, introduction, growth, maturity, decline (Kumar Fig. 7-2).](diagram:plc)`,
       },
     ],
     keyPoints: [
@@ -364,7 +382,9 @@ Other classifications in Kumar: **VED** (vital, essential, desirable by critical
 - **Cellular layout and balanced flow** reduce handling and idle time.
 - **TPM and 5S** raise machine availability and quality.
 - **Kaizen** keeps productivity rising through small, employee-driven improvements.
-- Result: higher output per man-hour and per rupee of input, i.e. higher **partial and total productivity** (Unit 1).`,
+- Result: higher output per man-hour and per rupee of input, i.e. higher **partial and total productivity** (Unit 1).
+
+![Kanban control: a card detaches when a machine takes material and signals the upstream machine to make more (Kumar Fig. 8-10).](diagram:kanban)`,
       },
     ],
     keyPoints: [

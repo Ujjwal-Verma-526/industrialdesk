@@ -5,5 +5,6 @@ source/*.pdf
 source/*.jpeg
 source/*.jpg
 source/*.png
+public/book/
 *.log
 .DS_Store

@@ -92,7 +92,9 @@ export const topics: Topic[] = [
 **Trade-off**: as quality conformance moves toward 100%, prevention and appraisal costs **rise** while failure costs **fall**. The **total cost curve has a minimum**: the optimum quality level.
 
 > [!NOTE]
-> External failures cost the most, because of damage to reputation. Spending on prevention is normally the cheapest way to cut total cost.`,
+> External failures cost the most, because of damage to reputation. Spending on prevention is normally the cheapest way to cut total cost.
+
+![Optimum cost of quality: failure cost falls and appraisal-plus-prevention cost rises with conformance (Kumar Fig. 22-1).](diagram:cost-of-quality)`,
       },
     ],
     keyPoints: [
@@ -155,7 +157,11 @@ $$UCL_R = D_4\bar R,\qquad LCL_R = D_3\bar R$$
 > [!EXAM] Read the question's constants
 > The question gives A₂, D₃, D₄ (the Nov/Dec 2025 paper gives n = 5, A₂ = 0.58, D₃ = 0, D₄ = 2.115). Use exactly those. Always check the **R chart first**: the X̄ limits are only meaningful if the range is in control.
 
-**Objectives**: improve quality, find process capability, give information for specification decisions and for decisions on the product being made.`,
+**Objectives**: improve quality, find process capability, give information for specification decisions and for decisions on the product being made.
+
+![Presentation of an X-bar chart: centre line and control limits (Kumar Fig. 23-1).](diagram:xbar-chart)
+
+![Presentation of an R chart (Kumar Fig. 23-2).](diagram:r-chart)`,
       },
       {
         id: 'patterns',
@@ -172,7 +178,11 @@ $$UCL_R = D_4\bar R,\qquad LCL_R = D_3\bar R$$
 | **Two populations** | Different machines or materials on one chart, different test equipment | Different workers or suppliers on one chart |
 | **Mistakes** | Gauge out of calibration, calculation or sampling errors | |
 
-**Advantages of a process in control**: less variation, fewer inspection samples, the process capability ($6\sigma$) can be attained and used for specification decisions.`,
+**Advantages of a process in control**: less variation, fewer inspection samples, the process capability ($6\sigma$) can be attained and used for specification decisions.
+
+![A process out of control: a point beyond the limits signals an assignable cause (Kumar Fig. 23-8).](diagram:out-of-control)
+
+![Patterns of data that signal an out-of-control process (Kumar Fig. 23-9).](diagram:control-patterns)`,
       },
     ],
     keyPoints: [
@@ -218,7 +228,9 @@ The **process spread** is $6\sigma$ (the natural spread, equal to UCL − LCL wh
 | II | $6\sigma = U-L$ | Alarming: no defectives now, but any shift produces some; correct assignable causes at once |
 | III | $6\sigma > U-L$ | Undesirable: some defectives will be produced |
 
-**Central limit theorem**: sample averages tend to be normal when $n \ge 4$, even for a non-normal population; $z = (\bar X - \mu)/(\sigma/\sqrt n)$.`,
+**Central limit theorem**: sample averages tend to be normal when $n \ge 4$, even for a non-normal population; $z = (\bar X - \mu)/(\sigma/\sqrt n)$.
+
+![Control limits against specification limits for 6σ less than, equal to and greater than U − L (Kumar Fig. 23-10).](diagram:spec-limits)`,
       },
       {
         id: 'capability',
@@ -357,7 +369,11 @@ $$P_a = P(d\le c) = \sum_{k=0}^{c}\frac{e^{-np_0}(np_0)^k}{k!}$$
 
 **ATI** (average total inspection) $= n + (1-P_a)(N-n)$.
 
-**Rejected lots** should be returned to the producer for rectification.`,
+**Rejected lots** should be returned to the producer for rectification.
+
+![OC curve for a single sampling plan (Kumar Fig. 23-18).](diagram:oc-curve)
+
+![OC curve of 100 per cent inspection and the producer’s and consumer’s risks (Kumar Figs. 23-28, 23-29).](diagram:oc-risks)`,
       },
     ],
     keyPoints: [

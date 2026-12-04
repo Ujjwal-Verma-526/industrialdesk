@@ -73,7 +73,7 @@ export function SyllabusPage() {
           ))}
           <span className="mx-1 h-4 w-px bg-rule" />
           <Chip active={onlyHl} onClick={() => setOnlyHl((v) => !v)}>
-            ★ In the 2024 paper
+            ★ In the 2024 or 2025 paper
           </Chip>
         </div>
       </div>

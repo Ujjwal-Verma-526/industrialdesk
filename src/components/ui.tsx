@@ -103,7 +103,7 @@ export function HighlightStar({ withLabel = false }: { withLabel?: boolean }) {
   return (
     <span className="inline-flex items-center gap-1 text-[11px] font-medium text-warn" title="Examined in the November 2024 end-term paper">
       <Star size={12} fill="currentColor" aria-hidden />
-      {withLabel && 'In the 2024 paper'}
+      {withLabel && 'In the 2024 or 2025 paper'}
     </span>
   )
 }

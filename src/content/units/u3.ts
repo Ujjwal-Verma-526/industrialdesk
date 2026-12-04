@@ -198,7 +198,11 @@ The **Gantt load chart** shows each work centre as a row against days: processin
 - **Gantt load chart**: rows are work centres (lathe, milling, drilling, shaper), columns are days; shows processing, unscheduled time and centre-not-available periods. Used for **loading**.
 - **Gantt scheduling (progress) chart**: rows are jobs; symbols show **start of an activity**, **end of an activity**, **scheduled activity time allowed**, **actual work progress**, **non-production time (such as maintenance)**, and the **"now" line** where the chart is reviewed. Used to compare plan and progress.
 
-**Uses**: schedule and track jobs, spot idle machines and overloads, review progress and update the schedule. **Limitations**: does not show dependencies between jobs (that is what network techniques like PERT/CPM do) and becomes crowded for large jobs.`,
+**Uses**: schedule and track jobs, spot idle machines and overloads, review progress and update the schedule. **Limitations**: does not show dependencies between jobs (that is what network techniques like PERT/CPM do) and becomes crowded for large jobs.
+
+![Gantt load chart: work centres against days, showing which job occupies each (Kumar Fig. 10-4).](diagram:gantt-load)
+
+![Gantt scheduling chart: planned and actual progress against the Now line (Kumar Fig. 10-5).](diagram:gantt-schedule)`,
       },
       {
         id: 'tools',

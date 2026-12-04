@@ -80,7 +80,7 @@ export function Planner() {
 
   const field = 'rounded-md border border-rule bg-paper px-2.5 py-1.5 text-sm text-ink'
   return (
-    <section aria-labelledby="plan-h" className="mb-12 print:mb-0">
+    <section id="planner" aria-labelledby="plan-h" className="mb-12 scroll-mt-4 print:mb-0">
       <div className="mb-4 flex items-baseline justify-between gap-2">
         <h2 id="plan-h" className="flex items-center gap-2 text-[13px] font-semibold uppercase tracking-[0.1em] text-ink-2">
           <CalendarClock size={15} aria-hidden /> Study planner · exam 6 Dec, 10:00 AM

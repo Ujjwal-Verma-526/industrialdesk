@@ -389,3 +389,8 @@ body {
     background: #fff;
   }
 }
+
+@keyframes gear-turn { to { transform: rotate(360deg); } }
+.gear-spin { animation: gear-turn 60s linear infinite; transform-origin: center; }
+.gear-spin-rev { animation: gear-turn 40s linear infinite reverse; transform-origin: center; }
+@media (prefers-reduced-motion: reduce) { .gear-spin, .gear-spin-rev { animation: none; } }

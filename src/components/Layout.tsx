@@ -72,10 +72,10 @@ function UnitTree({ onNavigate }: { onNavigate: () => void }) {
                 <FlowGlyph progress={done / topics.length} tone="ok" size={16} />
                 <span className="num w-4 text-[11px] text-muted">{u.number}</span>
                 <span className="min-w-0 flex-1 truncate">{u.title}</span>
-                <ChevronRight size={13} className={`text-muted transition-transform ${isOpen ? 'rotate-90' : ''}`} aria-hidden />
+                <ChevronRight size={13} className={`text-muted transition-transform duration-300 ${isOpen ? 'rotate-90 text-[#e0803a]' : ''}`} aria-hidden />
               </button>
-              {isOpen && (
-                <ul className="mb-1 ml-[22px] border-l border-rule pl-2">
+              <div className="collapse-grid" data-open={isOpen} inert={!isOpen}>
+                <ul className="collapse-inner mb-1 ml-[22px] border-l border-rule pl-2">
                   {topics.map((t) => (
                     <li key={t.id}>
                       <NavLink
@@ -93,7 +93,7 @@ function UnitTree({ onNavigate }: { onNavigate: () => void }) {
                     </li>
                   ))}
                 </ul>
-              )}
+              </div>
             </li>
           )
         })}

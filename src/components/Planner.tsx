@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { BookOpen, CalendarClock, Flag, Moon, Printer, Sparkles, Timer, Utensils } from 'lucide-react'
+import { BookOpen, CalendarClock, Coffee, Flag, Moon, Printer, Sparkles, Timer, Utensils, X } from 'lucide-react'
 import { TOPICS, UNITS, getTopic } from '../content'
 import { DEADLINE, buildPlan, type Segment, type SegmentKind } from '../lib/planner'
 import { useStore } from '../lib/store'
@@ -45,6 +45,7 @@ const KIND_DOT: Record<SegmentKind, string> = {
   final: 'bg-[#5fbf86]',
   meal: 'bg-white/30',
   sleep: 'bg-white/30',
+  break: 'bg-[#e0a548]',
 }
 const KIND_CARD: Record<SegmentKind, string> = {
   study: 'border-[#5cc2c8]/25 bg-[#5cc2c8]/[0.07] hover:bg-[#5cc2c8]/[0.12]',
@@ -52,8 +53,18 @@ const KIND_CARD: Record<SegmentKind, string> = {
   final: 'border-[#5fbf86]/40 bg-[#5fbf86]/[0.12] hover:bg-[#5fbf86]/[0.18]',
   meal: '',
   sleep: '',
+  break: '',
 }
-const KIND_ICON = { study: BookOpen, practice: Timer, final: Flag, meal: Utensils, sleep: Moon }
+const KIND_ICON = { study: BookOpen, practice: Timer, final: Flag, meal: Utensils, sleep: Moon, break: Coffee }
+
+const BREAK_LENGTHS = [10, 15, 20, 30, 45, 60]
+
+/** A break the student added. `start` is a datetime-local string. */
+interface BreakItem {
+  id: string
+  start: string
+  minutes: number
+}
 
 interface Built {
   start: string
@@ -61,6 +72,8 @@ interface Built {
   sleepTo: string
   units: string[]
   completedTopics: string[]
+  /** older saved timetables have none */
+  breaks?: BreakItem[]
 }
 
 const BUILT_KEY = 'industrial-desk:planner-built'
@@ -91,9 +104,13 @@ export function Planner() {
   const topicState = useStore((s) => s.topics)
   const completedTopics = useMemo(() => TOPICS.filter((t) => topicState[t.id]?.status === 'completed').map((t) => t.id), [topicState])
   const generated = built !== null
+  const [breakAt, setBreakAt] = useState(() => toLocalInput(new Date()))
+  const [breakLen, setBreakLen] = useState(15)
+  const [breakError, setBreakError] = useState('')
 
   const build = () => {
-    const snapshot: Built = { start: form.start, sleepFrom: form.sleepFrom, sleepTo: form.sleepTo, units: form.units, completedTopics }
+    // a rebuild keeps the breaks already added
+    const snapshot: Built = { start: form.start, sleepFrom: form.sleepFrom, sleepTo: form.sleepTo, units: form.units, completedTopics, breaks: built?.breaks ?? [] }
     setBuilt(snapshot)
     saveJson(BUILT_KEY, snapshot)
   }
@@ -107,8 +124,27 @@ export function Planner() {
       sleepTo: toMinutes(built.sleepTo),
       completedUnits: built.units,
       completedTopics: built.completedTopics,
+      breaks: (built.breaks ?? []).map((b) => {
+        const st = new Date(b.start)
+        return { id: b.id, start: st, end: new Date(st.getTime() + b.minutes * 60_000), label: 'Break' }
+      }),
     })
   }, [built])
+
+  const saveBreaks = (breaks: BreakItem[]) => {
+    if (!built) return
+    const next: Built = { ...built, breaks }
+    setBuilt(next)
+    saveJson(BUILT_KEY, next)
+  }
+  const addBreak = (startStr: string, minutes: number) => {
+    const st = new Date(startStr)
+    if (Number.isNaN(st.getTime())) return setBreakError('Pick the time the break starts.')
+    if (st >= DEADLINE) return setBreakError('That is after the 9:30 AM deadline.')
+    setBreakError('')
+    saveBreaks([...(built?.breaks ?? []), { id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, start: startStr, minutes }])
+  }
+  const removeBreak = (id: string) => saveBreaks((built?.breaks ?? []).filter((b) => b.id !== id))
 
   const update = (patch: Partial<Saved>) => {
     const next = { ...form, ...patch }
@@ -121,7 +157,7 @@ export function Planner() {
   const keyed = useMemo(() => {
     const seen = new Map<string, number>()
     return (plan?.segments ?? []).map((seg) => {
-      const base = `${seg.kind}:${seg.topicId ?? seg.label}`
+      const base = seg.breakId ? `break:${seg.breakId}` : `${seg.kind}:${seg.topicId ?? seg.label}`
       const n = seen.get(base) ?? 0
       seen.set(base, n + 1)
       return { seg, key: `${base}#${n}` }
@@ -132,7 +168,9 @@ export function Planner() {
     setChecks(next)
     saveJson(CHECKS_KEY, next)
   }
-  const actionable = keyed.filter((k) => k.seg.kind !== 'meal' && k.seg.kind !== 'sleep')
+  const actionable = keyed.filter((k) => k.seg.kind !== 'meal' && k.seg.kind !== 'sleep' && k.seg.kind !== 'break')
+  // breaks that sit entirely inside sleep or a meal never reach the timeline, so list them here to be removable
+  const hiddenBreaks = (built?.breaks ?? []).filter((b) => !(plan?.segments ?? []).some((s) => s.breakId === b.id))
   const doneCount = actionable.filter((k) => checks.includes(k.key)).length
 
   const byDay = new Map<string, { seg: Segment; key: string }[]>()
@@ -230,6 +268,46 @@ export function Planner() {
                 <div className="h-full rounded-full bg-gradient-to-r from-[#e0803a] to-[#5fbf86] transition-all duration-500" style={{ width: `${actionable.length ? (doneCount / actionable.length) * 100 : 0}%` }} />
               </div>
             </div>
+            <div className="mb-6 rounded-xl border border-[#e0a548]/25 bg-[#e0a548]/[0.07] px-4 py-3 print:hidden">
+              <div className="flex flex-wrap items-end gap-3">
+                <div className="flex items-center gap-2 pb-2 text-sm font-medium text-[#f0cf90]">
+                  <Coffee size={15} aria-hidden /> Take a break
+                </div>
+                <label className="text-[11px] uppercase tracking-[0.12em] text-white/50">
+                  Starts at
+                  <input type="datetime-local" value={breakAt} onChange={(e) => setBreakAt(e.target.value)} className={`${field} w-[210px]`} />
+                </label>
+                <label className="text-[11px] uppercase tracking-[0.12em] text-white/50">
+                  For
+                  <select value={breakLen} onChange={(e) => setBreakLen(Number(e.target.value))} className={`${field} w-[110px]`}>
+                    {BREAK_LENGTHS.map((m) => (
+                      <option key={m} value={m} className="bg-[#0d1517]">
+                        {m} min
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button type="button" onClick={() => addBreak(breakAt, breakLen)} className="rounded-lg bg-[#e0a548] px-4 py-2 text-sm font-semibold text-[#1d1403] transition hover:brightness-110">
+                  Add break
+                </button>
+              </div>
+              <p className="mt-2 text-xs text-white/50">
+                The timetable re-flows around it: the rest of the topics shift later, and the smallest slots shrink if time runs short. You can also press "Break after" on any block.
+              </p>
+              {breakError && <p className="mt-1 text-xs text-[#f4a0b4]">{breakError}</p>}
+              {hiddenBreaks.length > 0 && (
+                <ul className="mt-2 flex flex-wrap gap-2">
+                  {hiddenBreaks.map((b) => (
+                    <li key={b.id} className="flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.06] py-1 pl-3 pr-1.5 text-xs text-white/60">
+                      {hhmm(new Date(b.start))} · {b.minutes} min, not shown (inside sleep, a meal or outside the plan)
+                      <button type="button" onClick={() => removeBreak(b.id)} aria-label="Remove this break" className="rounded-full p-0.5 hover:bg-white/10">
+                        <X size={12} aria-hidden />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
             <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
               {[
                 { v: fmtDur(plan.freeMinutes), l: 'free before 9:30 AM' },
@@ -258,7 +336,7 @@ export function Planner() {
                   <ul className="relative ml-[7px] space-y-2 border-l border-white/10 pl-5">
                     {items.map(({ seg: s, key }, i) => {
                       const mins = Math.round((s.end.getTime() - s.start.getTime()) / 60000)
-                      const quiet = s.kind === 'meal' || s.kind === 'sleep'
+                      const quiet = s.kind === 'meal' || s.kind === 'sleep' || s.kind === 'break'
                       const Icon = KIND_ICON[s.kind]
                       const checked = checks.includes(key)
                       return (
@@ -270,8 +348,13 @@ export function Planner() {
                               <span className="num w-[150px] shrink-0">
                                 {hhmm(s.start)} – {hhmm(s.end)}
                               </span>
-                              <span>{s.label}</span>
+                              <span className={s.kind === 'break' ? 'text-[#f0cf90]' : ''}>{s.label}</span>
                               <span className="num ml-auto">{fmtDur(mins)}</span>
+                              {s.breakId && (
+                                <button type="button" onClick={() => removeBreak(s.breakId as string)} aria-label={`Remove the break at ${hhmm(s.start)}`} className="rounded-full p-1 text-white/50 transition hover:bg-white/10 hover:text-white print:hidden">
+                                  <X size={13} aria-hidden />
+                                </button>
+                              )}
                             </div>
                           ) : (
                             <div className={`rounded-lg border px-4 py-3 transition hover:translate-x-0.5 ${KIND_CARD[s.kind]} ${checked ? 'opacity-50' : ''}`}>
@@ -294,6 +377,14 @@ export function Planner() {
                                   <span className={`min-w-0 flex-1 text-[14px] font-semibold text-white ${checked ? 'line-through' : ''}`}>{s.label}</span>
                                 )}
                                 <span className="num rounded-full bg-white/10 px-2 py-0.5 text-[11px] text-white/70">{fmtDur(mins)}</span>
+                                <button
+                                  type="button"
+                                  onClick={() => addBreak(toLocalInput(s.end), breakLen)}
+                                  title={`Add a ${breakLen} min break after this block`}
+                                  className="inline-flex items-center gap-1 rounded-full border border-[#e0a548]/30 px-2 py-0.5 text-[11px] text-[#f0cf90] transition hover:bg-[#e0a548]/15 print:hidden"
+                                >
+                                  <Coffee size={11} aria-hidden /> Break after
+                                </button>
                               </div>
                               <div className="mt-2 h-1 overflow-hidden rounded-full bg-white/[0.08]">
                                 <div className={`h-full rounded-full ${KIND_DOT[s.kind]}`} style={{ width: `${Math.min(100, (mins / 180) * 100)}%` }} />

@@ -322,6 +322,7 @@ body {
 .callout strong {
   background: none;
   padding: 0;
+  margin: 0;
 }
 .callout-note .callout-label {
   color: var(--cool);

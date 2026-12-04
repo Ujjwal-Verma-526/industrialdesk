@@ -4,7 +4,7 @@ import { topicFrequencies } from '../content/papers/analysis'
 /** The ME207 exam: 6 Dec 2026, planning deadline 09:30 (the paper starts at 10:00). */
 export const DEADLINE = new Date(2026, 11, 6, 9, 30)
 
-export type SegmentKind = 'study' | 'meal' | 'sleep' | 'practice' | 'final'
+export type SegmentKind = 'study' | 'meal' | 'sleep' | 'practice' | 'final' | 'break'
 
 export interface Segment {
   start: Date
@@ -14,6 +14,16 @@ export interface Segment {
   topicId?: string
   /** why this slot: tier and marks, or what to do in a practice block */
   note?: string
+  /** set on a break the student added, so it can be removed again */
+  breakId?: string
+}
+
+/** A break the student added; the plan flows around it. */
+export interface PlanBreak {
+  id: string
+  start: Date
+  end: Date
+  label: string
 }
 
 export interface PlanInput {
@@ -24,6 +34,7 @@ export interface PlanInput {
   sleepTo: number
   completedUnits: string[]
   completedTopics: string[]
+  breaks?: PlanBreak[]
 }
 
 export interface Plan {
@@ -40,21 +51,43 @@ const addMin = (d: Date, m: number) => new Date(d.getTime() + m * MIN)
 const minutesBetween = (a: Date, b: Date) => Math.round((b.getTime() - a.getTime()) / MIN)
 const atMinute = (day: Date, m: number) => new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, m)
 
-/** Fixed non-study blocks inside [start, deadline]: sleep each night, lunch and dinner. */
-function busyBlocks(start: Date, deadline: Date, sleepFrom: number, sleepTo: number) {
-  const out: { start: Date; end: Date; kind: SegmentKind; label: string }[] = []
+type Busy = { start: Date; end: Date; kind: SegmentKind; label: string; breakId?: string }
+type Span = { start: Date; end: Date }
+
+/** Removes the part of every span that overlaps `block`. */
+function subtractBlock(spans: Span[], block: Span): Span[] {
+  const out: Span[] = []
+  for (const p of spans) {
+    if (block.end <= p.start || block.start >= p.end) {
+      out.push(p)
+      continue
+    }
+    if (block.start > p.start) out.push({ start: p.start, end: block.start })
+    if (block.end < p.end) out.push({ start: block.end, end: p.end })
+  }
+  return out
+}
+
+/** Fixed non-study blocks inside [start, deadline]: sleep each night, lunch and dinner, then the student's own breaks (clipped so nothing overlaps). */
+function busyBlocks(start: Date, deadline: Date, sleepFrom: number, sleepTo: number, breaks: PlanBreak[]) {
+  const fixed: Busy[] = []
   const first = new Date(start.getFullYear(), start.getMonth(), start.getDate() - 1)
   for (let d = first; d <= deadline; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) {
     const sleepStart = atMinute(d, sleepFrom)
     const sleepEnd = sleepTo > sleepFrom ? atMinute(d, sleepTo) : atMinute(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1), sleepTo)
-    out.push({ start: sleepStart, end: sleepEnd, kind: 'sleep', label: 'Sleep' })
-    out.push({ start: atMinute(d, 13 * 60), end: atMinute(d, 13 * 60 + 45), kind: 'meal', label: 'Lunch' })
-    out.push({ start: atMinute(d, 20 * 60), end: atMinute(d, 20 * 60 + 45), kind: 'meal', label: 'Dinner' })
+    fixed.push({ start: sleepStart, end: sleepEnd, kind: 'sleep', label: 'Sleep' })
+    fixed.push({ start: atMinute(d, 13 * 60), end: atMinute(d, 13 * 60 + 45), kind: 'meal', label: 'Lunch' })
+    fixed.push({ start: atMinute(d, 20 * 60), end: atMinute(d, 20 * 60 + 45), kind: 'meal', label: 'Dinner' })
   }
-  return out
-    .map((b) => ({ ...b, start: b.start < start ? start : b.start, end: b.end > deadline ? deadline : b.end }))
-    .filter((b) => b.end > b.start)
-    .sort((a, b) => a.start.getTime() - b.start.getTime())
+  const clamp = (b: Busy): Busy => ({ ...b, start: b.start < start ? start : b.start, end: b.end > deadline ? deadline : b.end })
+  const out: Busy[] = fixed.map(clamp).filter((b) => b.end > b.start)
+  const byStart = [...breaks].sort((a, b) => a.start.getTime() - b.start.getTime())
+  for (const br of byStart) {
+    let pieces: Span[] = [{ start: br.start < start ? start : br.start, end: br.end > deadline ? deadline : br.end }].filter((p) => p.end > p.start)
+    for (const blocker of out) pieces = subtractBlock(pieces, blocker)
+    for (const p of pieces) out.push({ start: p.start, end: p.end, kind: 'break', label: br.label, breakId: br.id })
+  }
+  return out.sort((a, b) => a.start.getTime() - b.start.getTime())
 }
 
 function freeIntervals(start: Date, deadline: Date, busy: { start: Date; end: Date }[]) {
@@ -86,7 +119,7 @@ export function buildPlan(input: PlanInput): Plan {
   const { start, deadline } = input
   if (!(deadline > start)) return { segments: [], freeMinutes: 0, studyMinutes: 0, covered: [], skipped: [], error: 'The start time is after the deadline.' }
 
-  const busy = busyBlocks(start, deadline, input.sleepFrom, input.sleepTo)
+  const busy = busyBlocks(start, deadline, input.sleepFrom, input.sleepTo, input.breaks ?? [])
   const free = freeIntervals(start, deadline, busy)
   const freeMinutes = free.reduce((s, f) => s + minutesBetween(f.start, f.end), 0)
 
@@ -215,7 +248,7 @@ export function buildPlan(input: PlanInput): Plan {
   finalPieces.forEach((iv) =>
     segments.push({ start: iv.start, end: iv.end, kind: 'final', label: 'Final revision: formula sheet, key points and the weak list', note: 'No new topics. Formulas, errata callouts and the Revision page only.' }),
   )
-  for (const b of busy) segments.push({ start: b.start, end: b.end, kind: b.kind, label: b.label })
+  for (const b of busy) segments.push({ start: b.start, end: b.end, kind: b.kind, label: b.label, breakId: b.breakId })
   segments.sort((a, b) => a.start.getTime() - b.start.getTime())
   const studyMinutes = segments.filter((s) => s.kind === 'study' || s.kind === 'practice' || s.kind === 'final').reduce((s, x) => s + minutesBetween(x.start, x.end), 0)
   return { segments, freeMinutes, studyMinutes, covered, skipped }

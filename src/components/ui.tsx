@@ -18,7 +18,7 @@ import {
  * revision. It is the shape that keeps the boundary layer attached (Unit 5).
  * ---------------------------------------------------------------------------- */
 
-const LOOP = 'M3.5 12C3.5 8.6 6.4 7 9.6 7C14 7 18 9.6 21 12C18 14.4 14 17 9.6 17C6.4 17 3.5 15.4 3.5 12Z'
+const LOOP = 'M19.67 10.10 L22.48 10.42 L22.48 13.58 L19.67 13.90 L18.77 16.07 L20.53 18.30 L18.30 20.53 L16.07 18.77 L13.90 19.67 L13.58 22.48 L10.42 22.48 L10.10 19.67 L7.93 18.77 L5.70 20.53 L3.47 18.30 L5.23 16.07 L4.33 13.90 L1.52 13.58 L1.52 10.42 L4.33 10.10 L5.23 7.93 L3.47 5.70 L5.70 3.47 L7.93 5.23 L10.10 4.33 L10.42 1.52 L13.58 1.52 L13.90 4.33 L16.07 5.23 L18.30 3.47 L20.53 5.70 L18.77 7.93 Z'
 
 export function FlowGlyph({ progress, size = 20, tone = 'cool', animate = false }: { progress: number; size?: number; tone?: 'cool' | 'heat' | 'ok'; animate?: boolean }) {
   const p = Math.max(0, Math.min(1, progress))
@@ -26,6 +26,7 @@ export function FlowGlyph({ progress, size = 20, tone = 'cool', animate = false 
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden className="shrink-0">
       <path d={LOOP} fill={p >= 1 ? `var(--${tone}-soft)` : 'none'} stroke="var(--rule-strong)" strokeWidth={1.5} strokeDasharray="1.6 1.8" strokeLinejoin="round" />
+      <circle cx={12} cy={12} r={3.2} fill="none" stroke={p >= 1 ? color : 'var(--rule-strong)'} strokeWidth={1.5} />
       {p > 0 && (
         <path
           d={LOOP}

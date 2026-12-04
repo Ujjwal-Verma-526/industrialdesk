@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, ChevronDown, FileText, Flag } from 'lucide-react'
 import { examplesOfTopic, formulasOfTopic, getTopic, neighbours, questionsOfTopic, unitOfTopic } from '../content'
@@ -196,6 +196,8 @@ export function TopicPage() {
   )
 }
 
+const SECTION_COLOURS = ['#e0803a', '#2aa4ad', '#e0577b', '#8d6bd1', '#4a86d8', '#3fa56b']
+
 function TheoryTab({ topic, focus }: { topic: Topic; focus: string | null }) {
   const [open, setOpen] = useState<Set<string>>(() => new Set([focus ?? topic.sections[0]?.id]))
   const allOpen = open.size === topic.sections.length
@@ -224,19 +226,21 @@ function TheoryTab({ topic, focus }: { topic: Topic; focus: string | null }) {
         </div>
         {topic.sections.map((s, i) => {
           const isOpen = open.has(s.id)
+          const colour = SECTION_COLOURS[i % SECTION_COLOURS.length]
           return (
             <section
               key={s.id}
+              style={{ '--sec': colour } as CSSProperties}
               id={`sec-${s.id}`}
               className={`relative scroll-mt-32 overflow-hidden rounded-xl border bg-surface transition-shadow ${isOpen ? 'border-rule-strong shadow-[var(--shadow)]' : 'border-rule hover:border-rule-strong'}`}
             >
-              <span aria-hidden className={`absolute inset-y-0 left-0 w-1 bg-[#e0803a] transition-opacity ${isOpen ? 'opacity-100' : 'opacity-0'}`} />
+              <span aria-hidden className={`absolute inset-y-0 left-0 w-1 bg-[var(--sec)] transition-opacity ${isOpen ? 'opacity-100' : 'opacity-0'}`} />
               <button
                 onClick={() => toggle(s.id)}
                 aria-expanded={isOpen}
                 className="flex w-full items-center gap-3 px-5 py-3.5 text-left"
               >
-                <span className={`num flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[11px] font-semibold transition-colors ${isOpen ? 'bg-[#e0803a] text-[#1a0f06]' : 'bg-sunken text-muted'}`}>
+                <span className={`num flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[11px] font-semibold transition-colors ${isOpen ? 'bg-[var(--sec)] text-white' : 'bg-sunken text-[var(--sec)]'}`}>
                   {String(i + 1).padStart(2, '0')}
                 </span>
                 <h2 className="flex-1 text-[16.5px] font-semibold tracking-[-0.005em] text-ink">{s.title}</h2>

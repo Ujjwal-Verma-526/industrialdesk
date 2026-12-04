@@ -160,7 +160,8 @@ body {
   font-weight: 650;
   font-size: 1.08rem;
   padding-left: 0.7em;
-  border-left: 3px solid #e0803a;
+  border-left: 4px solid var(--sec, #e0803a);
+  color: var(--sec, var(--ink));
   line-height: 1.3;
   letter-spacing: -0.005em;
   margin-top: 1.7em;
@@ -174,6 +175,13 @@ body {
 }
 .prose-te strong {
   font-weight: 650;
+  background: linear-gradient(transparent 58%, color-mix(in srgb, var(--sec, #e0803a) 30%, transparent) 58%);
+  padding: 0 0.12em;
+  border-radius: 2px;
+}
+.prose-te li > strong:first-child,
+.prose-te p > strong:first-child {
+  color: color-mix(in srgb, var(--sec, #e0803a) 78%, var(--ink));
 }
 .prose-te ul,
 .prose-te ol {
@@ -189,7 +197,8 @@ body {
   margin-top: 0.3em;
 }
 .prose-te li::marker {
-  color: var(--muted);
+  color: var(--sec, var(--muted));
+  font-weight: 700;
 }
 .prose-te a {
   color: var(--cool);
@@ -214,13 +223,18 @@ body {
 }
 .prose-te th {
   font-weight: 600;
-  color: var(--ink-2);
-  background: var(--sunken);
+  color: var(--ink);
+  background: color-mix(in srgb, var(--sec, #e0803a) 16%, var(--sunken));
+  border-bottom: 2px solid var(--sec, #e0803a);
+}
+.prose-te tr:nth-child(even) td {
+  background: color-mix(in srgb, var(--sec, #e0803a) 5%, transparent);
 }
 .prose-te code {
   font-family: var(--font-mono);
   font-size: 0.85em;
-  background: var(--sunken);
+  color: color-mix(in srgb, var(--sec, #e0803a) 75%, var(--ink));
+  background: color-mix(in srgb, var(--sec, #e0803a) 12%, var(--sunken));
   padding: 0.1em 0.35em;
   border-radius: 4px;
 }
@@ -285,6 +299,26 @@ body {
 .callout-note {
   border-left-color: var(--cool);
   background: var(--cool-soft);
+}
+.callout-why {
+  border-left-color: var(--chart-5);
+  background: color-mix(in srgb, var(--chart-5) 12%, var(--surface));
+}
+.callout-why .callout-label {
+  color: var(--chart-5);
+}
+.callout .callout-label::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 0.5em;
+  border-radius: 50%;
+  background: currentColor;
+}
+.callout strong {
+  background: none;
+  padding: 0;
 }
 .callout-note .callout-label {
   color: var(--cool);

@@ -11,12 +11,13 @@ import { btn } from './ui'
 
 const PICKS_KEY = 'industrial-desk:paper-picks'
 
-function loadPicks(): string[] {
+/** the student's last choice, or null if they have never chosen */
+function loadPicks(): string[] | null {
   try {
     const raw = localStorage.getItem(PICKS_KEY)
-    return raw ? (JSON.parse(raw) as string[]) : []
+    return raw ? (JSON.parse(raw) as string[]) : null
   } catch {
-    return []
+    return null
   }
 }
 
@@ -25,7 +26,13 @@ export function PaperBuilder() {
   const navigate = useNavigate()
   const customs = useCustomPapers()
   const marks = useStore((s) => s.paperMarks)
-  const [picked, setPicked] = useState<string[]>(loadPicks)
+  const topicState = useStore((s) => s.topics)
+  const covered = useMemo(
+    () => UNITS.flatMap((u) => topicsOfUnit(u.id)).filter((t) => topicState[t.id]?.status === 'completed').map((t) => t.id),
+    [topicState],
+  )
+  // first visit: start with the topics marked Completed; after that, remember exactly what the student ticked
+  const [picked, setPicked] = useState<string[]>(() => loadPicks() ?? covered)
   const [confirmId, setConfirmId] = useState<string | null>(null)
   const freq = useMemo(() => new Map(topicFrequencies().map((f) => [f.topicId, f])), [])
   const allIds = useMemo(() => UNITS.flatMap((u) => topicsOfUnit(u.id).map((t) => t.id)), [])
@@ -62,10 +69,13 @@ export function PaperBuilder() {
       <section className="rounded-xl border border-rule bg-surface p-5 sm:p-6">
         <h2 className="text-[17px] font-semibold text-ink">Pick the topics, get a predicted paper</h2>
         <p className="mt-1 max-w-3xl text-sm text-ink-2">
-          Choose any topics, not only whole units. The paper follows the Nov/Dec 2025 layout (questions of 10 marks split 3 + 3 + 4, then five 2-mark short notes) and never uses an official paper. Parts come from the predicted papers, worked examples, the question bank and the topic pages, with model answers. Press create again for a different mix.
+          Topics you have marked Completed start ticked; untick any you like, or choose others, not only whole units. The paper follows the Nov/Dec 2025 layout (questions of 10 marks split 3 + 3 + 4, then five 2-mark short notes) and never uses an official paper. Parts come from the predicted papers, worked examples, the question bank and the topic pages, with model answers. Press create again for a different mix.
         </p>
 
         <div className="mt-4 flex flex-wrap items-center gap-2">
+          <button type="button" className={btn.secondary} onClick={() => setPicks(covered)} title="Topics you marked Completed">
+            My covered topics · {covered.length}
+          </button>
           <button type="button" className={btn.secondary} onClick={() => setPicks(asked(2))}>
             Asked in both papers
           </button>

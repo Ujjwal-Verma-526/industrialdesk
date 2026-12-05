@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { BookOpen, CalendarClock, Coffee, Flag, Moon, Printer, RotateCw, Sparkles, Timer, Utensils, X } from 'lucide-react'
+import { BookOpen, CalendarClock, Coffee, Flag, Moon, Printer, Repeat, RotateCw, Sparkles, Timer, Utensils, X } from 'lucide-react'
 import { TOPICS, UNITS, getTopic } from '../content'
 import { DEADLINE, REVISION_LEVELS, buildPlan, type RevisionLevel, type Segment, type SegmentKind } from '../lib/planner'
 import { useStore } from '../lib/store'
@@ -47,6 +47,7 @@ const KIND_DOT: Record<SegmentKind, string> = {
   meal: 'bg-white/30',
   sleep: 'bg-white/30',
   break: 'bg-[#e0a548]',
+  revise: 'bg-[#a493f2]',
 }
 const KIND_CARD: Record<SegmentKind, string> = {
   study: 'border-[#5cc2c8]/25 bg-[#5cc2c8]/[0.07] hover:bg-[#5cc2c8]/[0.12]',
@@ -55,8 +56,9 @@ const KIND_CARD: Record<SegmentKind, string> = {
   meal: '',
   sleep: '',
   break: '',
+  revise: 'border-[#a493f2]/35 bg-[#a493f2]/[0.10] hover:bg-[#a493f2]/[0.16]',
 }
-const KIND_ICON = { study: BookOpen, practice: Timer, final: Flag, meal: Utensils, sleep: Moon, break: Coffee }
+const KIND_ICON = { study: BookOpen, practice: Timer, final: Flag, meal: Utensils, sleep: Moon, break: Coffee, revise: Repeat }
 
 const BREAK_LENGTHS = [10, 15, 20, 30, 45, 60]
 
@@ -220,7 +222,7 @@ export function Planner() {
   })
 
   const field = 'mt-1.5 block w-full rounded-lg border border-white/10 bg-white/[0.06] px-2 py-2 text-[13px] text-white outline-none transition focus:border-[#e0803a] focus:bg-white/[0.1] [color-scheme:dark]'
-  const dayStudy = (items: { seg: Segment }[]) => items.map((i) => i.seg).filter((s) => s.kind === 'study' || s.kind === 'practice' || s.kind === 'final').reduce((a, s) => a + (s.end.getTime() - s.start.getTime()) / 60000, 0)
+  const dayStudy = (items: { seg: Segment }[]) => items.map((i) => i.seg).filter((s) => s.kind === 'study' || s.kind === 'practice' || s.kind === 'final' || s.kind === 'revise').reduce((a, s) => a + (s.end.getTime() - s.start.getTime()) / 60000, 0)
   const papersCount = plan?.segments.filter((s) => s.kind === 'practice').length ?? 0
   return (
     <section id="planner" aria-labelledby="plan-h" className="relative mb-12 scroll-mt-4 overflow-hidden rounded-2xl border border-white/10 bg-[#0d1517] p-6 text-white shadow-[0_20px_60px_-24px_rgba(0,0,0,0.7)] sm:p-8 print:bg-white print:text-black print:shadow-none">
@@ -296,10 +298,10 @@ export function Planner() {
           </div>
           <span className="text-xs text-white/45">
             {form.revision === 'heavy'
-              ? 'About 40% of your free time (up to 8 h): skim every topic first, then revise. No timed papers.'
+              ? 'About 40% of your free time (up to 8 h): revision blocks every few topics, covering the new topics and the earlier ones, plus a long final pass. No timed papers.'
               : form.revision === 'balanced'
-                ? 'About 25% (up to 5 h) and one timed paper.'
-                : 'About 10% (up to 2 h) and up to two timed papers.'}{' '}
+                ? 'About 25% (up to 5 h), revision every few topics, and one timed paper.'
+                : 'About 10% (up to 2 h) as short revision blocks and a final pass, and up to two timed papers.'}{' '}
             Press Rebuild to apply.
           </span>
         </div>

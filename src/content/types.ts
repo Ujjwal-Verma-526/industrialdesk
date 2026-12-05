@@ -205,6 +205,8 @@ export interface PaperPart {
   bookRef?: string
   /** predicted papers: which 2024 question this mirrors and why */
   alignsWith?: string
+  /** papers the student created: where the part was built from, e.g. "a worked example" */
+  basis?: string
 }
 
 export interface PaperQuestion {
@@ -253,4 +255,8 @@ export interface Paper {
   questions: PaperQuestion[]
   /** for official papers, where the scan is kept */
   sourceFile?: string
+  /** a paper the student created from chosen topics; kept in the browser, not in the content files */
+  custom?: boolean
+  /** the topics a created paper was built from */
+  topicIds?: string[]
 }

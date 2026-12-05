@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { BookOpen, CalendarClock, Coffee, Flag, Moon, Printer, RotateCw, Sparkles, Timer, Utensils, X } from 'lucide-react'
 import { TOPICS, UNITS, getTopic } from '../content'
-import { DEADLINE, buildPlan, type Segment, type SegmentKind } from '../lib/planner'
+import { DEADLINE, REVISION_LEVELS, buildPlan, type RevisionLevel, type Segment, type SegmentKind } from '../lib/planner'
 import { useStore } from '../lib/store'
 
 const KEY = 'industrial-desk:planner'
@@ -12,6 +12,7 @@ interface Saved {
   sleepFrom: string
   sleepTo: string
   units: string[]
+  revision: RevisionLevel
 }
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -31,12 +32,12 @@ function defaults(): Saved {
   if (saved) {
     try {
       const s = JSON.parse(saved) as Saved
-      return { ...s, start: toLocalInput(now) }
+      return { ...s, revision: s.revision ?? 'heavy', start: toLocalInput(now) }
     } catch {
       /* fall through to defaults */
     }
   }
-  return { start: toLocalInput(now), sleepFrom: '02:00', sleepTo: '07:00', units: [] }
+  return { start: toLocalInput(now), sleepFrom: '02:00', sleepTo: '07:00', units: [], revision: 'heavy' }
 }
 
 const KIND_DOT: Record<SegmentKind, string> = {
@@ -74,6 +75,8 @@ interface Built {
   completedTopics: string[]
   /** older saved timetables have none */
   breaks?: BreakItem[]
+  /** older saved timetables were built with light revision */
+  revision?: RevisionLevel
   /** from earlier sittings: share of each topic already studied, and timed papers already sat */
   progress?: Record<string, number>
   papersDone?: number
@@ -115,7 +118,7 @@ export function Planner() {
 
   const build = () => {
     // a rebuild keeps the breaks already added
-    const snapshot: Built = { start: form.start, sleepFrom: form.sleepFrom, sleepTo: form.sleepTo, units: form.units, completedTopics, breaks: built?.breaks ?? [] }
+    const snapshot: Built = { start: form.start, sleepFrom: form.sleepFrom, sleepTo: form.sleepTo, units: form.units, completedTopics, breaks: built?.breaks ?? [], revision: form.revision }
     setBuilt(snapshot)
     saveJson(BUILT_KEY, snapshot)
   }
@@ -129,6 +132,7 @@ export function Planner() {
       sleepTo: toMinutes(built.sleepTo),
       completedUnits: built.units,
       completedTopics: built.completedTopics,
+      revision: built.revision,
       progress: built.progress,
       papersDone: built.papersDone,
       breaks: (built.breaks ?? []).map((b) => {
@@ -273,6 +277,31 @@ export function Planner() {
               })}
             </div>
           </div>
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-white/10 bg-white/[0.04] px-5 py-3 print:hidden">
+          <div className="text-[11px] uppercase tracking-[0.12em] text-white/50">Revision time at the end</div>
+          <div role="radiogroup" aria-label="Revision time" className="flex gap-1.5">
+            {(Object.keys(REVISION_LEVELS) as RevisionLevel[]).map((r) => (
+              <button
+                key={r}
+                type="button"
+                role="radio"
+                aria-checked={form.revision === r}
+                onClick={() => update({ revision: r })}
+                className={`rounded-md border px-3 py-1.5 text-xs transition ${form.revision === r ? 'border-[#5fbf86] bg-[#5fbf86]/20 text-[#8fdcae]' : 'border-white/10 text-white/70 hover:border-white/30 hover:text-white'}`}
+              >
+                {REVISION_LEVELS[r].label}
+              </button>
+            ))}
+          </div>
+          <span className="text-xs text-white/45">
+            {form.revision === 'heavy'
+              ? 'About 40% of your free time (up to 8 h): skim every topic first, then revise. No timed papers.'
+              : form.revision === 'balanced'
+                ? 'About 25% (up to 5 h) and one timed paper.'
+                : 'About 10% (up to 2 h) and up to two timed papers.'}{' '}
+            Press Rebuild to apply.
+          </span>
         </div>
         <div className="mt-4 flex flex-wrap items-center gap-3 print:hidden">
           <button

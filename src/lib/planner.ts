@@ -1,10 +1,10 @@
-import { TOPICS, UNITS, topicsOfUnit } from '../content'
+import { TOPICS, UNITS, getTopic, topicsOfUnit } from '../content'
 import { topicFrequencies } from '../content/papers/analysis'
 
 /** The ME207 exam: 6 Dec 2026, planning deadline 09:30 (the paper starts at 10:00). */
 export const DEADLINE = new Date(2026, 11, 6, 9, 30)
 
-export type SegmentKind = 'study' | 'meal' | 'sleep' | 'practice' | 'final' | 'break'
+export type SegmentKind = 'study' | 'meal' | 'sleep' | 'practice' | 'final' | 'break' | 'revise'
 
 export interface Segment {
   start: Date
@@ -118,7 +118,7 @@ function freeIntervals(start: Date, deadline: Date, busy: { start: Date; end: Da
 }
 
 interface Task {
-  kind: 'study' | 'practice' | 'final'
+  kind: 'study' | 'practice' | 'final' | 'revise'
   label: string
   minutes: number
   topicId?: string
@@ -171,7 +171,10 @@ export function buildPlan(input: PlanInput): Plan {
     return taken
   }
   const level = REVISION_LEVELS[input.revision ?? 'light']
-  const finalMin = Math.min(level.cap, Math.max(30, Math.round((freeMinutes * level.share) / 5) * 5))
+  const revisionTotal = Math.min(level.cap, Math.max(30, Math.round((freeMinutes * level.share) / 5) * 5))
+  // most of the revision time is spent between the study blocks, the rest is kept for the end
+  const interBudget = revisionTotal * 0.6 >= 24 ? Math.round((revisionTotal * 0.6) / 5) * 5 : 0
+  const finalMin = Math.max(30, revisionTotal - interBudget)
   const finalPieces = cutFromEnd(finalMin)
 
   const papersDone = input.papersDone ?? 0
@@ -187,7 +190,7 @@ export function buildPlan(input: PlanInput): Plan {
     }
   }
   pool = pool.filter((iv) => minutesBetween(iv.start, iv.end) >= 10)
-  const contentCap = pool.reduce((sum, iv) => sum + minutesBetween(iv.start, iv.end), 0)
+  const contentCap = Math.max(0, pool.reduce((sum, iv) => sum + minutesBetween(iv.start, iv.end), 0) - interBudget)
 
   /* every remaining topic gets a slot: ideal lengths first, then shrunk (never below 15 min) to fit the free time */
   const MIN_SLOT = 15
@@ -239,6 +242,40 @@ export function buildPlan(input: PlanInput): Plan {
     })
   }
 
+  /* ---- revision between the blocks: after every few topics, revise the new ones and the earlier ones too ---- */
+  const shortTitle = (id: string) => (getTopic(id)?.title ?? id).split(/[:,(]/)[0].trim()
+  const sequence: Task[] = []
+  if (interBudget > 0 && tasks.length > 0) {
+    const groupCount = Math.max(1, Math.min(Math.ceil(tasks.length / 3), Math.floor(interBudget / 12)))
+    const per = Math.ceil(tasks.length / groupCount)
+    const groups: { fresh: string[]; older: number }[] = []
+    for (let i = 0; i < tasks.length; i += per) {
+      groups.push({ fresh: tasks.slice(i, i + per).map((t) => t.topicId as string), older: i })
+    }
+    // later blocks are longer because more has piled up: new topics weigh 5 each, earlier ones 1.5 each
+    const raw = groups.map((g) => 5 * g.fresh.length + 1.5 * g.older)
+    const scale = interBudget / raw.reduce((a, b) => a + b, 0)
+    const mins = raw.map((r) => Math.min(60, Math.max(10, Math.floor((r * scale) / 5) * 5)))
+    let guard = 200
+    while (mins.reduce((a, b) => a + b, 0) > interBudget && guard-- > 0) {
+      const i = mins.indexOf(Math.max(...mins))
+      mins[i] = Math.max(10, mins[i] - 5)
+    }
+    let ti = 0
+    groups.forEach((g, gi) => {
+      for (const t of tasks.slice(ti, ti + g.fresh.length)) sequence.push(t)
+      ti += g.fresh.length
+      sequence.push({
+        kind: 'revise',
+        label: `Revision ${gi + 1}: ${g.fresh.map(shortTitle).join(' · ')}${g.older > 0 ? ' + the earlier blocks' : ''}`,
+        minutes: mins[gi],
+        note: `Close the book and recall the key points of: ${g.fresh.map(shortTitle).join(', ')}.${g.older > 0 ? ` Then run back over the ${g.older} earlier topic${g.older === 1 ? '' : 's'} (key points and flashcards).` : ''} Mark what you could not recall.`,
+      })
+    })
+  } else {
+    sequence.push(...tasks)
+  }
+
   /* ---- lay the content topics into the remaining free time, in priority order ---- */
   const segments: Segment[] = []
   const push = (st: Date, en: Date, t: Task) => {
@@ -248,7 +285,7 @@ export function buildPlan(input: PlanInput): Plan {
   }
   let fi = 0
   let cursor = pool[0]?.start ?? start
-  for (const task of tasks) {
+  for (const task of sequence) {
     let left = task.minutes
     while (left > 0 && fi < pool.length) {
       const room = minutesBetween(cursor, pool[fi].end)
@@ -280,6 +317,6 @@ export function buildPlan(input: PlanInput): Plan {
   )
   for (const b of busy) segments.push({ start: b.start, end: b.end, kind: b.kind, label: b.label, breakId: b.breakId })
   segments.sort((a, b) => a.start.getTime() - b.start.getTime())
-  const studyMinutes = segments.filter((s) => s.kind === 'study' || s.kind === 'practice' || s.kind === 'final').reduce((s, x) => s + minutesBetween(x.start, x.end), 0)
+  const studyMinutes = segments.filter((s) => s.kind === 'study' || s.kind === 'practice' || s.kind === 'final' || s.kind === 'revise').reduce((s, x) => s + minutesBetween(x.start, x.end), 0)
   return { segments, freeMinutes, studyMinutes, covered, skipped, finished }
 }

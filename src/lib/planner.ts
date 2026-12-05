@@ -26,6 +26,14 @@ export interface PlanBreak {
   label: string
 }
 
+/** how much of the free time is kept for revision at the end (before the exam), as a share with a cap in minutes */
+export type RevisionLevel = 'light' | 'balanced' | 'heavy'
+export const REVISION_LEVELS: Record<RevisionLevel, { label: string; share: number; cap: number }> = {
+  light: { label: 'Light', share: 0.1, cap: 120 },
+  balanced: { label: 'Balanced', share: 0.25, cap: 300 },
+  heavy: { label: 'Heavy', share: 0.4, cap: 480 },
+}
+
 export interface PlanInput {
   start: Date
   deadline: Date
@@ -35,6 +43,8 @@ export interface PlanInput {
   completedUnits: string[]
   completedTopics: string[]
   breaks?: PlanBreak[]
+  /** defaults to light, the original behaviour */
+  revision?: RevisionLevel
   /** share (0 to 1) of each topic already studied, from earlier sittings; a topic that is nearly done is dropped */
   progress?: Record<string, number>
   /** timed papers already sat, so fewer are scheduled */
@@ -160,11 +170,14 @@ export function buildPlan(input: PlanInput): Plan {
     }
     return taken
   }
-  const finalMin = Math.min(120, Math.max(30, Math.round(freeMinutes * 0.1)))
+  const level = REVISION_LEVELS[input.revision ?? 'light']
+  const finalMin = Math.min(level.cap, Math.max(30, Math.round((freeMinutes * level.share) / 5) * 5))
   const finalPieces = cutFromEnd(finalMin)
 
   const papersDone = input.papersDone ?? 0
-  const wantPapers = Math.max(0, (freeMinutes >= 720 ? 2 : freeMinutes >= 420 ? 1 : 0) - papersDone)
+  // more revision means fewer timed papers: a 3-hour paper is practice, not the read-through a theory paper needs
+  const paperCap = input.revision === 'heavy' ? 0 : input.revision === 'balanced' ? 1 : 2
+  const wantPapers = Math.max(0, Math.min(paperCap, freeMinutes >= 720 ? 2 : freeMinutes >= 420 ? 1 : 0) - papersDone)
   const paperSlots: Iv[] = []
   for (let i = pool.length - 1; i >= 0 && paperSlots.length < wantPapers; i--) {
     while (paperSlots.length < wantPapers && minutesBetween(pool[i].start, pool[i].end) >= 180) {

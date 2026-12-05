@@ -15,9 +15,13 @@ import {
 import { Markdown } from '../components/Markdown'
 import { Empty, PageHeader, btn } from '../components/ui'
 import { NotFound } from './NotFound'
+import { PaperBuilder } from '../components/PaperBuilder'
+import { useCustomPapers } from '../lib/customPapers'
 import { RichText } from '../diagrams/DiagramFigure'
 
 const KINDS: PaperKind[] = ['official', 'generated', 'predicted']
+type Tab = PaperKind | 'create'
+const TABS: Tab[] = [...KINDS, 'create']
 
 /* ------------------------------------------------------------------------------
  * /papers — three sections: official, generated from Kumar, predicted
@@ -25,11 +29,12 @@ const KINDS: PaperKind[] = ['official', 'generated', 'predicted']
 
 export function PapersPage() {
   const [params, setParams] = useSearchParams()
-  const kind = (KINDS.includes(params.get('kind') as PaperKind) ? params.get('kind') : 'official') as PaperKind
+  const kind = (TABS.includes(params.get('kind') as Tab) ? params.get('kind') : 'official') as Tab
+  const customCount = useCustomPapers().length
   const marks = useStore((s) => s.paperMarks)
   const timers = useStore((s) => s.paperTimers)
   const runs = useStore((s) => s.paperRuns)
-  const list = papersOfKind(kind)
+  const list = kind === 'create' ? [] : papersOfKind(kind)
 
   return (
     <div>
@@ -38,7 +43,7 @@ export function PapersPage() {
       </PageHeader>
 
       <div role="tablist" aria-label="Paper section" className="mb-3 flex flex-wrap gap-1 rounded-lg border border-rule bg-surface p-0.5 sm:inline-flex">
-        {KINDS.map((k) => (
+        {TABS.map((k) => (
           <button
             key={k}
             role="tab"
@@ -46,18 +51,20 @@ export function PapersPage() {
             onClick={() => setParams(k === 'official' ? {} : { kind: k })}
             className={`flex-1 rounded-md px-4 py-1.5 text-sm sm:flex-none ${kind === k ? 'bg-ink font-medium text-paper' : 'text-ink-2 hover:text-ink'}`}
           >
-            {PAPER_KIND_META[k].label}
-            <span className="num ml-1.5 text-[11px] opacity-70">{papersOfKind(k).length}</span>
+            {k === 'create' ? 'Create your own' : PAPER_KIND_META[k].label}
+            <span className="num ml-1.5 text-[11px] opacity-70">{k === 'create' ? customCount : papersOfKind(k).length}</span>
           </button>
         ))}
       </div>
-      <p className="mb-4 max-w-3xl text-sm text-muted">{PAPER_KIND_META[kind].blurb}</p>
+      {kind !== 'create' && <p className="mb-4 max-w-3xl text-sm text-muted">{PAPER_KIND_META[kind].blurb}</p>}
       <Link to="/papers/insights" className="mb-8 inline-flex items-center gap-2 rounded-lg border border-rule bg-surface px-3.5 py-2 text-sm text-ink hover:border-rule-strong">
         <ChartColumn size={15} className="text-cool" aria-hidden /> Paper insights: compare papers, toughness, predicted class average
         <ArrowRight size={13} aria-hidden />
       </Link>
 
-      {list.length === 0 ? (
+      {kind === 'create' ? (
+        <PaperBuilder />
+      ) : list.length === 0 ? (
         <Empty title="No papers in this section yet" />
       ) : (
         <ul className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -134,7 +141,8 @@ function fmtClock(ms: number) {
 
 export function PaperPage() {
   const { paperId = '' } = useParams()
-  const paper = getPaper(paperId)
+  const customs = useCustomPapers()
+  const paper = getPaper(paperId) ?? customs.find((p) => p.id === paperId)
   const marks = useStore((s) => s.paperMarks)
   const startedAt = useStore((s) => s.paperTimers[paperId])
   const running = startedAt !== undefined
@@ -156,8 +164,8 @@ export function PaperPage() {
 
   return (
     <div className="max-w-4xl">
-      <Link to={`/papers${paper.kind === 'official' ? '' : `?kind=${paper.kind}`}`} className="no-print mb-5 inline-flex items-center gap-1 text-sm text-muted hover:text-ink">
-        <ArrowLeft size={14} aria-hidden /> {PAPER_KIND_META[paper.kind].label}s
+      <Link to={`/papers${paper.custom ? '?kind=create' : paper.kind === 'official' ? '' : `?kind=${paper.kind}`}`} className="no-print mb-5 inline-flex items-center gap-1 text-sm text-muted hover:text-ink">
+        <ArrowLeft size={14} aria-hidden /> {paper.custom ? 'Create your own' : `${PAPER_KIND_META[paper.kind].label}s`}
       </Link>
 
       {/* toolbar */}
@@ -217,7 +225,7 @@ function PaperSheet({ paper, locked, showAll }: { paper: Paper; locked: boolean;
       <header className="border-b border-rule px-5 py-6 text-center sm:px-8">
         <div className="mb-3 flex flex-wrap items-center justify-center gap-2">
           <span className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${paper.kind === 'official' ? 'border-cool/50 text-cool' : 'border-dashed border-rule-strong text-muted'}`}>
-            {PAPER_KIND_META[paper.kind].label}
+            {paper.custom ? 'Your predicted paper' : PAPER_KIND_META[paper.kind].label}
           </span>
         </div>
         <div className="num text-[12px] uppercase tracking-[0.12em] text-muted">
@@ -242,6 +250,9 @@ function PaperSheet({ paper, locked, showAll }: { paper: Paper; locked: boolean;
           <QuestionBlock key={q.number} q={q} pick={paper.format?.partsPerQuestion} locked={locked} showAll={showAll} />
         ))}
       </ol>
+      {paper.custom && paper.topicIds && (
+        <p className="border-t border-rule px-5 py-3 text-xs text-muted sm:px-8">Built from: {paper.topicIds.map((id) => getTopic(id)?.title ?? id).join(' · ')}.</p>
+      )}
       {paper.sourceFile && <p className="border-t border-rule px-5 py-3 text-xs text-muted sm:px-8">Transcribed from {paper.sourceFile}. Wording kept as printed.</p>}
     </article>
   )
@@ -309,6 +320,7 @@ function PartBlock({ part, locked, showAll }: { part: PaperPart; locked: boolean
             </Link>
           ) : null
         })}
+        {part.basis && <span className="num text-[11px] text-muted">built from {part.basis}</span>}
         {part.bookRef && <span className="num text-[11px] text-muted">from Kumar {part.bookRef}</span>}
         {awarded !== undefined && (
           <span className="num text-[12px] font-medium text-ok">

@@ -6,7 +6,7 @@ const md = String.raw
  * Predicted paper D. Nov/Dec 2025 layout (six questions of 10 marks, answer any FOUR; Q1 to Q4 split 3 + 3 + 4,
  * Q5 is 2 + 8, Q6 is five short notes of 2 marks). Syllabus units 1 to 6 only: nothing from the off-syllabus unit 7.
  * It avoids the numericals of papers A, B and C (and repeats a few theory topics on purpose): work sampling,
- * X-bar and R limits, a mixed series-parallel plus availability question, and a three-machine Johnson problem.
+ * X-bar and R limits, a mixed series-parallel plus availability question, and a seven-job, two-machine Johnson problem.
  * The numbers were solved in Python.
  */
 const FORMAT_2025: PaperFormat = {
@@ -24,7 +24,7 @@ export const PREDICTED_D: Paper = {
   kind: 'predicted',
   title: 'Predicted paper D (2025 style, units 1 to 6 only)',
   blurb:
-    'Same shape as the 2025 paper, nothing from unit 7: definition and scope of industrial engineering, process charts and work sampling, acceptance sampling and the X-bar and R chart, availability and system reliability, layout and handling, and a three-machine Johnson problem.',
+    'Same shape as the 2025 paper, nothing from unit 7: definition and scope of industrial engineering, process charts and work sampling, acceptance sampling and the X-bar and R chart, availability and system reliability, layout and handling, and a seven-job, two-machine Johnson problem.',
   format: FORMAT_2025,
   questions: [
     {
@@ -165,39 +165,31 @@ Availability $A=\dfrac{120}{120+6}=\dfrac{120}{126}=\mathbf{0.952}=95.2\%$.`,
           scheme: [{ marks: 1, for: 'Three phases named' }, { marks: 1, for: 'A function of each' }],
         },
         {
-          id: 'pd-5b', label: 'b', marks: 8, topicIds: ['u3-sequencing'], alignsWith: 'Nov/Dec 2025 Q5(b): Johnson sequencing; Kumar §17.2.1 extends it to n jobs on three machines.',
-          prompt: md`Five jobs A to E go through three machines M1, M2 and M3 in that order. Times in hours:
+          id: 'pd-5b', label: 'b', marks: 8, topicIds: ['u3-sequencing'], alignsWith: 'Nov/Dec 2025 Q5(b): Johnson two-machine sequencing, the largest numerical (here with seven jobs).',
+          prompt: md`Seven jobs go first through machine I and then through machine II. Times in hours:
 
-| Job | A | B | C | D | E |
-|---|---|---|---|---|---|
-| M1 | 8 | 10 | 7 | 9 | 11 |
-| M2 | 5 | 4 | 6 | 3 | 5 |
-| M3 | 6 | 9 | 8 | 7 | 10 |
+| Job | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
+|---|---|---|---|---|---|---|---|
+| Machine I | 5 | 8 | 3 | 11 | 6 | 9 | 4 |
+| Machine II | 7 | 2 | 10 | 13 | 12 | 1 | 8 |
 
 Find the sequence that minimises the total elapsed time, the elapsed time, and the idle time of each machine.`,
-          answer: md`**Condition**: minimum time on M1 $=7\ge$ maximum on M2 $=6$ ✓, so the three machines can be reduced to two fictitious machines.
+          answer: md`**Johnson's rule.** Smallest time 1: job 6 on M2 → **last**. Next 2: job 2 on M2 → **sixth**. Next 3: job 3 on M1 → **first**. Next 4: job 7 on M1 → **second**. Of jobs 1, 4, 5 the smallest is 5 (job 1 on M1) → **third**; then 6 (job 5 on M1) → **fourth**; job 4 is **fifth**.
 
-$X=M1+M2$ and $Y=M2+M3$:
+Sequence: **3 → 7 → 1 → 5 → 4 → 2 → 6**.
 
-| Job | A | B | C | D | E |
-|---|---|---|---|---|---|
-| X | 13 | 14 | 13 | 12 | 16 |
-| Y | 11 | 13 | 14 | 10 | 15 |
+| Job | M1 in–out | M2 in–out |
+|---|---|---|
+| 3 | 0–3 | 3–13 |
+| 7 | 3–7 | 13–21 |
+| 1 | 7–12 | 21–28 |
+| 5 | 12–18 | 28–40 |
+| 4 | 18–29 | 40–53 |
+| 2 | 29–37 | 53–55 |
+| 6 | 37–46 | 55–56 |
 
-**Johnson**: smallest 10 (D on Y) → **last**. Next 11 (A on Y) → **fourth**. Next 13 is a tie: C on X and B on Y, so C **first** and B **third**. E is **second**.
-
-Sequence: **C → E → B → A → D**.
-
-| Job | M1 in–out | M2 in–out | M3 in–out |
-|---|---|---|---|
-| C | 0–7 | 7–13 | 13–21 |
-| E | 7–18 | 18–23 | 23–33 |
-| B | 18–28 | 28–32 | 33–42 |
-| A | 28–36 | 36–41 | 42–48 |
-| D | 36–45 | 45–48 | 48–55 |
-
-**Elapsed time = 55 h.** Idle: M1 $=55-45=\mathbf{10}$ h; M2 $=55-23=\mathbf{32}$ h; M3 $=55-40=\mathbf{15}$ h.`,
-          scheme: [{ marks: 1, for: 'Condition checked' }, { marks: 1, for: 'X and Y machines' }, { marks: 1.5, for: 'Sequence C E B A D' }, { marks: 2, for: 'Time table on three machines' }, { marks: 1, for: 'Elapsed 55 h' }, { marks: 1.5, for: 'Idle 10, 32 and 15 h' }],
+**Elapsed time = 56 h.** Idle M1 $=56-46=\mathbf{10}$ h. Idle M2 $=\mathbf{3}$ h (at the start). Check: M2 work $=10+8+7+12+13+2+1=53$, and $3+53=56$ ✓.`,
+          scheme: [{ marks: 2, for: "Johnson's rule applied" }, { marks: 2, for: 'Sequence 3 7 1 5 4 2 6' }, { marks: 2, for: 'Time table' }, { marks: 1, for: 'Elapsed 56 h' }, { marks: 1, for: 'Idle 10 h and 3 h' }],
         },
       ],
     },

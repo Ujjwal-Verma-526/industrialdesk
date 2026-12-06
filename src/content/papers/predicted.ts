@@ -1,4 +1,5 @@
 import type { Paper, PaperFormat } from '../types'
+import { PREDICTED_C } from './predicted-c'
 
 const md = String.raw
 
@@ -454,4 +455,4 @@ Daily demand $=2400/300=8$; reorder point $=8\times10=\mathbf{80}$ units.`,
   ],
 }
 
-export const PREDICTED_PAPERS: Paper[] = [PREDICTED_A, PREDICTED_B]
+export const PREDICTED_PAPERS: Paper[] = [PREDICTED_A, PREDICTED_B, PREDICTED_C]
